@@ -4,7 +4,7 @@
 
 @group(0) @binding(3) var<storage, read_write> answers : array<vec4f>;
 
-const UNDER = 25u;      // 5 x 5 rays down, a quarter of a metre apart
+const UNDER = 25u;      // 5 x 5 rays down, a quarter of a metre apart, or kilometres before a landing (scout.ts)
 const ALONG = 39u;      // points along the way, closer together near the eye
 const SECONDS = 0.8;    // as far as the eye gets in this time
 
@@ -18,7 +18,7 @@ fn exact(leaf: Leaf, p: vec3f) -> vec4f { return coarse(leaf, p); }
 fn rock_at(p: vec3f) -> vec4f {
     let leaf = leaf_at(p);
     let world = p - F.middle;
-    if (leaf.edge == 0.0) { return vec4f(normalize(world), base_height(world)); }
+    if (leaf.edge == 0.0) { return vec4f(normalize(world), (length(world) - F.body_radius)); }
     let v = exact(leaf, p);
     let steep = max(length(v.xyz), 1e-3);
     return vec4f(v.xyz / steep, v.w * leaf.edge / 16.0 / max(steep, 0.4));
@@ -30,7 +30,7 @@ fn main(@builtin(local_invocation_index) i: u32) {
     if (i < UNDER) {
         let side = normalize(cross(down, select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), abs(down.x) > 0.8)));
         let other = cross(down, side);
-        let at = F.feet + (side * (f32(i % 5u) - 2.0) + other * (f32(i / 5u) - 2.0)) * 0.25;
+        let at = F.feet + (side * (f32(i % 5u) - 2.0) + other * (f32(i / 5u) - 2.0)) * F.spread;
         // The answer is the height of the ground above the ray's start, so it is below zero over open ground. A
         // ray that starts in rock knows nothing: what is above may be an arch, and no place to stand.
         var height = 1e9;

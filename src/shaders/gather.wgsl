@@ -156,6 +156,9 @@ fn consider(slot: u32, level: u32, size: u32, c: vec3i, corner: vec3i, times: f3
     let h = cell_size(size);
     let seed = corner_hash(c, 700u + size);
     let chance = unit(seed);
+    // Keep broad stretches of lunar dust bare between the patches of rubble.
+    if ((F.terrain >= 5u && F.terrain <= 8u) || F.terrain == 31u) { return; }
+    if (F.terrain != 0u && unit(hash(seed + 83u)) > 0.24) { return; }
     let a = hash(seed); let b = hash(a); let d = hash(b);
     let start = vec3f(unit(a), unit(b), unit(d)) * f32(APART);         // in cells of the class, from the grid cell's corner
     let spot = Spot(c << vec3u(ROOT_BITS - 1u - size), start * h);

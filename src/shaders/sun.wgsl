@@ -76,16 +76,22 @@ fn free_in(c: Chart, layer: u32, rel: vec3f, n: vec3f, cell: f32, lift: f32, fit
     let inner = OVERLAP * 0.5 * c.half_;
     let handoff = c.hole > 0.5 && c.level > fit;
     let own = select(1.0, smoothstep(0.35 * inner, 0.95 * inner, length(rel + c.offset)), handoff);
-    let off = own * max(lift * c.texel, OWN_CELLS * cell);
+    // At a cliff the face can turn within one texel. Extending its tangent across the filter
+    // lifted the test several metres above the bed which should have kept this point in shade.
+    // Keep the usual lift where the chart resolves each cell. There the slope really
+    // does extend across the texel, and shortening the lift darkens sunlit hills.
+    let coarse = cliff_scale(c.texel, c.half_) * (1.0 - smoothstep(0.55, 1.0, cell / c.texel));
+    let bed = max(c.texel, OWN_CELLS * cell);
+    let off = own * mix(max(lift * c.texel, OWN_CELLS * cell), bed, coarse);
     let n_xy = vec2f(dot(n, c.right), dot(n, c.up));
     let facing = dot(n, c.towards);
-    let lean = -own * n_xy / max(facing, 0.05);
+    let lean = -own * n_xy / max(facing, mix(0.05, 0.5, coarse));
     let drift = vec2f(dot(F.sun, c.right), dot(F.sun, c.up)) / max(dot(F.sun, c.towards), 0.5);
     let across = off * sqrt(max(0.0, 1.0 - facing * facing)) / c.texel;
     let asked = smoothstep(0.15, 0.3, across);
     let inv_span = 1.0 / (2.0 * c.half_);
     let p_lifted = p_base + vec3f(n_xy, facing) * (off * inv_span);
-    let along_z = own * max(SUN_BIAS * c.texel, OWN_CELLS * cell) / max(facing, 0.025) * inv_span;
+    let along_z = own * mix(max(SUN_BIAS * c.texel, OWN_CELLS * cell), bed, coarse) / max(facing, 0.025) * inv_span;
     var worst = 0.0;
     for (var ask = 0u; ask < 2u; ask++) {
         let p = select(p_lifted, vec3f(p_base.xy, p_base.z + along_z), ask == 1u);
@@ -93,7 +99,9 @@ fn free_in(c: Chart, layer: u32, rel: vec3f, n: vec3f, cell: f32, lift: f32, fit
         worst = max(worst, select(1.0, asked, ask == 1u) * s);
         if (worst >= 1.0 || asked <= 0.0) { break; }
     }
-    return 1.0 - worst;
+    // Ease into full shade where the cliff's wider footprint leaves faint specks of partial sun.
+    let free = 1.0 - worst;
+    return mix(free, smoothstep(0.0, 1.0, free), coarse);
 }
 
 // A shadow looked up over 4 x 4 texels with the weights of a cubic B-spline, from four of the card's own bilinear compares.

@@ -19,8 +19,63 @@ first. Read both before changing anything, and add to the log when a step ends.
 
 - `src/shaders/*.wgsl` is the engine. `common.wgsl` is put in front of every other file, and a first line
   `//! uses field light` adds more.
-- `src/gpu/frame.ts` is the order of passes: choose and build (the scene's own), charts, air, cut, hull, splat, wide (splats too large
-  for a loop, such as coarse ground close by), shade (which also closes gaps and lights each pixel), filter, upscale, present.
+- `src/gpu/frame.ts` orders the passes. Choose and build (the scene's own), charts, air, clouds, cut, hull, splat, wide (splats too
+  large for a loop, such as coarse ground close by), shade (also closes gaps and lights each pixel), filter, upscale,
+  wood, swarm, meadow, present, life.
+- **Wind** (`src/gpu/weather.ts`, `src/gpu/life.ts`). Clouds and their shadows share `bank` in `weather.wgsl`. The grass grows
+  from the first chunk of a metre brick even after its children open. Moving splats go on the screen after smoothing, at
+  the size shown. `living.wgsl` takes off the shift to draw them and puts it back to ask for depth. The wind has a clock
+  of its own. `mote.wind(0)` holds it still. The two flights in `src/world/flight.bin` and `src/world/shoal.bin` are data.
+  The larger one is fetched on demand. `swarm.wgsl` moves each light once and
+  `flight.wgsl` draws it twice by the lake. The mirror has its own view test, since looking down at it puts the animal
+  above the picture. A jump between places clears the trail in `wake.ts`. Only the checks read lights back.
+- **The valley.** The home frame in `src/world/valley.ts` also locates the brook in `refine.wgsl` (the `MEADOW_`
+  constants in whole steps and unit directions). `creek.wgsl` describes its path for the ground, the water and the wood.
+  The water levels and the lip of the falls came from sampling the stored field. Resolve the reflected wood
+  into its own depth and colour at the size drawn. Only the nearest lake samples it. Draw the reflected flock
+  against the lake depth before the other pools and the brook or they receive the same reflection.
+  Keep the discs of each lake together. `water.wgsl` takes consecutive discs at one height as a single splat.
+  The mountain courses in `src/world/streams.ts` share that buffer. Keep the grade downhill and the same
+  widths in `torrent.wgsl`, the water and the root tests. The streams must still cut rock with the water hidden.
+  The meadow brook is one ribbon: two stretches share both corners at their station, cut along the bisector,
+  and only the spring and the mouth fade. Sheets that overlapped left a dry line where the grade changed.
+  Its ripples run in the brook's own length (`stream`). The mirrored land (`hillside`) walks the ray from
+  the surface outward and takes the first ground it meets. Asked only at the far end, it lost the bank to
+  the sky. Far across a lake the waves flatten (`F.glassy`, `mote.glassy`), or each row of pixels tilts alone.
+- **The meadow.** Reserve the end of the grass store for CAPS, the EXTRA list just before it for
+  both close blades and their shadows. Use three blades in the distance. The mushroom draw samples
+  the same metre pages independently of blade thinning. Host trees use the end of the grove store.
+  Run the grove before `seed.wgsl` so woodland fungi can check the actual roots around each patch.
+  A lone trunk is not enough. Ignore the previous list when the wood is off.
+  `bracket.wgsl` takes the trunk's lean and taper from the same tree as the wood.
+- **The moon.** Each body has its own origin. `changeBody` in `main.ts` resets the walker as well as the renderer.
+  Reuse the ground store, forget the charts, history and feet, and ignore late answers from the other body.
+  `regolith.wgsl` shapes the stored lunar field. The distant globe in the sky is only a view of the other body.
+  Changing the impact density on the moon must rebuild the field. The invented coast in `blue.wgsl` belongs
+  only to the distant globe. Sample the sphere without wind so the coast stays fixed while clouds move.
+- **Solar system.** The map replaces the ground passes while open. Its short distances stay in
+  `src/world/solar.ts`. Satellite paths in `src/world/satellites.ts` are in radii of the parent.
+  Keep the Sun and eight planets first, then Earth's Moon. On landing `F.terrain` is zero at home
+  and 31 on the Sun. All other bodies use their index in `names`. All 31 have a local field.
+  `canLand` selects walking after arrival. The Sun and giants resume flight at the same eye height.
+  Keep positions in the viewer in `src/world/voyage.ts`. Both free flight and the pilot change
+  origins through `locate`. Set `Camera.bodyRadius` for the local world. Above 80 km carry both
+  screen axes through a move. Following the local horizon changes a straight path into an orbit.
+  The Tab menu takes keyboard input before both the map and the viewer.
+  At map entry keep the screen axes, lens, light and distance in radii.
+  Draw the fading map from the moving eye while the local field arrives. `Descent` ends on the stored ground,
+  or beside a wall within reach: next to a cliff the ground below never comes within its 1.95 m.
+  A moon's `arrival` is a direction from the sky alone. It leaves the dusk (`DUSK`, `SUNLIT`), and the walker
+  looks round it for a hole before landing (`scout.ts`, rays `F.spread` apart). A place set by hand is never moved.
+  `neighbours.wgsl` reads directions and apparent radii from that same
+  system. On the Sun keep the loop planes and the granulation shared with the map in `photosphere.wgsl`.
+- **Clouds.** The ray grid for banks is fixed to the unshifted screen. Take the shift off once
+  in `veil.wgsl` and use the range and opacity of the bank to move the history in `upscale.wgsl`.
+  Keep the samples on shells about the eye. Dividing each ray by its own length puts stripes on the horizon.
+  Check the sky from the lake in a turn and a sideways flight, the view from inside the layer and a turn in orbit.
+  Above the top of the picture the lake mirrors `overhead` in `water.wgsl`, the same air and bank in a few steps.
+  It asks for the fronts twice a ray (`weather_at`) and gives the rest to `tufted`. Only the top of the picture
+  gives way early. A fade inside the side edges put a pale band down both sides of a still lake.
 - **Smoothing over time and the upscaler** (step 7, `src/gpu/upscaler.ts`, `upscale.wgsl`, `sharpen.wgsl`): each shown frame is
   drawn shifted by under a pixel (`F.shift`) and gathered into a history at the size shown, which `sharpen.wgsl` puts on the page.
   At the size drawn that is anti-aliasing; with fewer lines (`?height=`, key I) it upscales as well. Every pass that goes between a
@@ -33,6 +88,8 @@ first. Read both before changing anything, and add to the log when a step ends.
   sky light and bounce (`dome.wgsl`). Charts are nested around the eye, each twice as wide as the one before; a brick goes into the
   smallest that holds it. The air (`air.wgsl`, `sky.wgsl`, `src/gpu/air.ts`) gives the sky, the sun's colour and the haze. The marbles
   and the checks of shape and colour use plain light (`lit` in `light.wgsl`, `Look.plain`): a sun nothing hides and no air.
+  What lights itself and not from the charts (a coat, a bough) takes `daylight` in `tone.wgsl`, the exposure of `air.ts` turned
+  over: with a twilight curve of its own it glows at dusk while the ground goes dark.
 - `src/gpu/governor.ts` paces the making of ground and nothing else: what a frame has left within a beat of the screen, and at
   least `seenMs` (6 ms, `mote.making`) while ground on screen is too coarse. It never changes how fine the ground is: it once did,
   and the owner saw ground sharpen, blur while walking and sharpen again; at 4K it stayed three times too coarse after a walk.
@@ -55,8 +112,9 @@ first. Read both before changing anything, and add to the log when a step ends.
 - `src/world/walker.ts` is the only thing that keeps the eye out of the ground. Each frame it asks (`feet.wgsl`) for 25 heights under
   the eye, and at 39 points along the way for the distance to the nearest rock and the way out. The answers are a few frames old.
   Motion is bent before it is made; being pushed out afterwards is the last resort. **The ground is not always below:** there are
-  arches, and nothing here or in the skyline may assume it. Speed must not follow the ground or the nearest rock: near the ground
-  the wheel alone sets it, and along slopes motion is turned, not slowed (`npm run check -- smooth`).
+  arches, and nothing here or in the skyline may assume it. Level flight near the ground keeps the wheel speed.
+  Only a requested climb gets the early lift in speed. A slope bending the motion must never trigger it
+  (`npm run check -- smooth`).
 - `src/shaders/field.wgsl` is what the ground is: shape, detail and colour. `stones.wgsl` is the rule for stones, `skin.wgsl` the
   colour of a splat with everything too small to show averaged in.
 - Making a brick: `gather.wgsl` lists the stones that touch it, `refine.wgsl` makes its field from its parent's and swallows the
@@ -68,11 +126,11 @@ first. Read both before changing anything, and add to the log when a step ends.
 - `src/gpu/layout.ts` reads record layouts out of the WGSL text. Never count a byte offset by hand.
 - `src/scene/` and `src/world/` make things out of splats. `src/check/` proves the passes, `src/bench/` prices them.
 - **The page** (`index.html`, `src/loading.ts`, `src/panel.ts`). A loading screen covers the start in three steps: the card, the
-  shaders (counted as they are made, `compiling` in `programs.ts`, out of `PROGRAMS`, 73 at a ground start: change it when a
+  shaders (counted as they are made, `compiling` in `programs.ts`, out of `PROGRAMS`, 97 at a ground start: change it when a
   start makes more), and the first ground, done once no more than 0.2 % of the pages in view are late (`Stage.settled`) or after
   `LONGEST_START`. Only then is the panel shown and `dataset.ready` set, which the checks wait for. A browser or card that
   cannot run mote throws `NoGpu`, and the page shows the about card with its words instead of the canvas; that card also stands
-  without scripts. The panel's title bar is its button: a click (or H) shuts it down to a circle holding only the mark,
+  without scripts, and shows `public/og.jpg`, which a page that runs never fetches (`loading="lazy"`). The panel's title bar is its button: a click (or H) shuts it down to a circle holding only the mark,
   and the circle opens it again. Every part keeps the open width (`#panel > *`), so shutting only covers it; the mark sits
   20 px from the corner either way and never moves, which the page check holds to the pixel. The title bar links to the
   source on GitHub and the author on X (`#links`, inert while shut). The meters run only while the panel is open

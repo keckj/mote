@@ -1,4 +1,4 @@
-//! uses upscale-record
+//! uses upscale-record cloud-view
 // WHY: smoothing over time and the upscaler, in one pass at the size shown. Each frame is drawn shifted by under a
 // pixel, a different shift every frame (src/gpu/upscaler.ts), so its samples land between last frame's. Kept in a
 // history at the size shown, they add up to many samples a pixel: edges lose their stairs, and a picture drawn at
@@ -26,6 +26,9 @@
 @group(0) @binding(5) var<storage, read> was_far : array<f32>;     // how far each shown pixel's surface was, metres; sky below 0
 @group(0) @binding(6) var result : texture_storage_2d<rgba16float, write>;
 @group(0) @binding(7) var<storage, read_write> far : array<f32>;
+
+@group(0) @binding(8) var clouds : texture_2d_array<f32>;
+@group(0) @binding(9) var ranges : texture_2d<f32>;
 
 const PI = 3.14159265;
 const SKY = -1.0;
@@ -121,7 +124,28 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let z = F.deep / max(nearest, 1e-30);
     // A point of ground seen from the eye, or a direction of sky, which the eye's step does not move.
     let rel = select(normalize(ray), ray * z, ground);
-    let was_rel = select(rel, rel + U.moved, ground);
+    var was_rel = select(rel, rel + U.moved, ground);
+    // A bank in front of the sky moves when the eye translates. Follow
+    // the bank at its own distance, weighting the parallax by its cover.
+    // Keep the rock depth for disocclusions at the skyline.
+    if (F.clouds > 0.0 && F.orbital < 1.0 && dot(U.moved,U.moved) > 0.0) {
+        let surface = select(ENDLESS,z*length(ray),ground);
+        var opacity = textureSampleLevel(clouds,smooth_,uv,0,0.0).a;
+        var depth = textureSampleLevel(ranges,smooth_,uv,0.0).r;
+        if (ground && opacity > 0.001 && F.terrain == 0u) {
+            let cut = on_rock(uv,surface*0.001,clouds,ranges);
+            if (cut.depth >= 0.0) {
+                opacity = cut.light.a;
+                depth = cut.depth;
+            }
+        }
+        if (opacity > 0.001) {
+            let metres = 1000.0 * depth / opacity;
+            let weight = smoothstep(0.0,0.96,opacity) * (1.0-smoothstep(surface*0.99,surface,metres));
+            let correction = U.moved*(1.0/max(1.0,metres)-1.0/surface);
+            was_rel += (1.0-F.orbital) * weight * length(rel) * correction;
+        }
+    }
     let was_z = dot(was_rel, U.was_ahead);
     let was_uv = (0.5 * vec2f(U.was_width, U.was_height) + vec2f(dot(was_rel, U.was_right), -dot(was_rel, U.was_up)) * U.was_focal / max(was_z, 1e-9))
         / vec2f(U.was_width, U.was_height);

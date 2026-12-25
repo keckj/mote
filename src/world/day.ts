@@ -14,6 +14,7 @@ export class Day {
     /** 0 to 24. */
     hours: number;
     private readonly home: number;
+    private north = Math.sin(SEASON);
 
     /** `place`: as a direction from the middle of the world, whose axis is y. */
     constructor(place: Vec3, hours: number) {
@@ -23,7 +24,14 @@ export class Day {
 
     get sun(): Vec3 {
         const turn = this.home + (this.hours - 12) / 12 * Math.PI;
-        return [Math.cos(SEASON) * Math.cos(turn), Math.sin(SEASON), Math.cos(SEASON) * Math.sin(turn)];
+        const across = Math.sqrt(Math.max(0,1-this.north*this.north));
+        return [across * Math.cos(turn), this.north, across * Math.sin(turn)];
+    }
+
+    /** Read the clock from a globe without imposing the season at home. */
+    face(direction: Vec3): void {
+        this.north = direction[1];
+        this.set(12 + (Math.atan2(direction[2],direction[0]) - this.home)*12/Math.PI);
     }
 
     get clock(): string {
@@ -40,4 +48,13 @@ export class Day {
 export function sunHeight(sun: Vec3, eye: Vec3): number {
     const s = unit(sun), e = unit(eye);
     return Math.asin(Math.max(-1, Math.min(1, s[0] * e[0] + s[1] * e[1] + s[2] * e[2]))) * 180 / Math.PI;
+}
+
+/** One evening of a waxing moon. Both lights turn about the same pole, so the phase
+ * holds through midnight and the moon stays among the same stars while the eye turns. */
+export function moonFor(sun: Vec3): Vec3 {
+    const turn = Math.atan2(sun[2], sun[0]) + 2.64;
+    const north = 0.25;
+    const across = Math.sqrt(1 - north * north);
+    return [across * Math.cos(turn), north, across * Math.sin(turn)];
 }

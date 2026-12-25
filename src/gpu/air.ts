@@ -28,8 +28,10 @@ export function exposureFor(sine: number, high: number): number {
         return 3 * up * Math.exp(-0.1 / (up + 0.04)) + 0.42 * twilight ** 3 + 0.004;
     };
     const near = (day(0.7) / day(sine)) ** 0.72;
-    // From far out one sees day and night at once.
-    const far = Math.min(1, Math.max(0, (high - 60) / 1500));
+    // Outside the air the night side can pass under a sunlit Moon.
+    // Adapting to the ground below would turn the Moon white.
+    const t = Math.min(1, Math.max(0, (high - 40) / 200));
+    const far = t*t*(3-2*t);
     return Math.exp(Math.log(Math.max(0.85, Math.min(30, near))) * (1 - far));
 }
 

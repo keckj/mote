@@ -5,6 +5,7 @@
 import { NoGpu, type Gpu } from '../gpu/device.ts';
 import { structLayout } from '../gpu/layout.ts';
 import { COMMON, bind, computeProgram, shaderText } from '../gpu/programs.ts';
+import { watershed } from './streams.ts';
 import type { Scene } from '../scene/scene.ts';
 
 /** Of the world, metres. The shaders say it once. */
@@ -56,6 +57,8 @@ export interface Stats {
 export interface Ground extends Scene {
     stats: Stats;
     readonly bytes: number;
+    /** Give the same store to another body. No two worlds need to be resident together. */
+    restart(): void;
     readonly room: Room;
 }
 
@@ -75,13 +78,15 @@ export async function buildGround(gpu: Gpu, room: Room = roomOf(Math.min(ROOM_SH
     const list = size('forest', 'Job') + 16 + structLayout(stones, 'Stone').size * 80;      // List, stones.wgsl
     // A card without room for the store says so here, rather than as a lost device later.
     device.pushErrorScope('out-of-memory');
+    const water = watershed();
     const b = {
-        nodes: own('nodes', nodeCount * size('forest', 'Node')),
+        streams: own('watershed', water.bytes.byteLength, COPY_DST),
+        nodes: own('nodes', nodeCount * size('forest', 'Node'), COPY_DST),
         // The sizes of the dispatches that make bricks, read straight from here, then a plan for each brick.
-        plans: own('plans', ORDERS_BYTES + nodeCount * 8, INDIRECT),
+        plans: own('plans', ORDERS_BYTES + nodeCount * 8, INDIRECT | COPY_DST),
         // The counts, then the stacks of free families, fields and chunks.
-        control: own('control', CONTROL_BYTES + (families + fields + chunks) * 4, COPY_SRC),
-        pages: own('pages', nodeCount * size('common', 'Page')),
+        control: own('control', CONTROL_BYTES + (families + fields + chunks) * 4, COPY_SRC | COPY_DST),
+        pages: own('pages', nodeCount * size('common', 'Page'), COPY_DST),
         // The page of each chunk, the chunks of each page (8 a page), and its solid blocks (8 bytes a page): common.wgsl.
         table: own('chunk table', chunks * 4 + nodeCount * 32 + nodeCount * 8),
         skyline: own('skyline', 2 * WAYS * 64 * 4, COPY_DST),
@@ -97,6 +102,7 @@ export async function buildGround(gpu: Gpu, room: Room = roomOf(Math.min(ROOM_SH
         for (const buffer of Object.values(b)) buffer.destroy();
         throw new NoGpu(`The graphics card has no room for the ground store (${(bytes / 2 ** 30).toFixed(1)} GB). A smaller store holds less ground at full detail.`, true);
     }
+    device.queue.writeBuffer(b.streams, 0, water.bytes);
     const lowest = device.createBuffer({ label: 'lowest', size: b.skyline.size, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
     new Int32Array(lowest.getMappedRange()).fill(-(2 ** 30));
     lowest.unmap();
@@ -126,8 +132,14 @@ export async function buildGround(gpu: Gpu, room: Room = roomOf(Math.min(ROOM_SH
     const ground: Ground = {
         pageCount: nodeCount, unit: STEP, splatCount: splats, chunkCount: chunks, room, bytes,
         pages: b.pages, place: b.place, look: b.look, table: b.table,
-        ground: { nodes: b.nodes, field: b.field },
+        ground: { nodes: b.nodes, field: b.field, streams: b.streams },
         stats: { waiting: 1, made: 0, full: 0, bricks: 0, strain: 1, keep: 0 },
+        restart() {
+            const encoder = device.createCommandEncoder();
+            for (const buffer of [b.nodes, b.plans, b.pages, b.control]) encoder.clearBuffer(buffer);
+            device.queue.submit([encoder.finish()]);
+            started = false;
+        },
         attach(desk) {
             groups = {
                 choose: device.createBindGroup({
@@ -137,8 +149,8 @@ export async function buildGround(gpu: Gpu, room: Room = roomOf(Math.min(ROOM_SH
                 }),
                 gather: bind(gpu, gather, b.lists, b.nodes, b.field, desk.uniform),
                 gatherSplits: bind(gpu, gatherSplits, b.lists, b.nodes, b.field, desk.uniform),
-                splits: bind(gpu, refineSplits, b.lists, b.field),
-                kids: bind(gpu, refine, b.lists, b.field),
+                splits: bind(gpu, refineSplits, b.lists, b.field, desk.uniform, b.streams),
+                kids: bind(gpu, refine, b.lists, b.field, desk.uniform, b.streams),
                 emit: bind(gpu, emit, b.lists, b.field, b.pages, b.place, b.look, b.table, b.nodes, b.control, desk.uniform),
             };
             return {

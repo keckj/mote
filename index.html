@@ -19,7 +19,7 @@
 <meta property="og:image" content="https://mote.gs/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A hillside of stones from pebbles to boulders under snowy mountains, drawn by mote.gs from millions of splats">
+<meta property="og:image:alt" content="Birds above wildflowers and a pine wood, with clouds over snowy mountains, drawn by mote.gs">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:creator" content="@3merillon">
 <script type="application/ld+json">
@@ -77,6 +77,17 @@ a { color: var(--sky); }
 .mark { display: block; inline-size: 56px; block-size: 56px; overflow: visible; }
 
 #view { position: fixed; inset: 0; inline-size: 100%; block-size: 100%; display: block; touch-action: none; cursor: grab; }
+
+#passage {
+    position: fixed; inset-block-end: 22px; inset-inline-start: 50%; translate: -50% 0;
+    font: 13px var(--mono); color: var(--ink); pointer-events: none; text-align: center;
+    background: rgb(6 10 18 / 0.76); padding: 9px 16px; border: 1px solid var(--line); border-radius: 8px;
+}
+#passage.landing {
+    inset: 0; translate: none; display: grid; place-content: center; border: 0; border-radius: 0;
+    background: radial-gradient(ellipse at 50% 42%, #0f1522, #06070a 62%);
+}
+#weather button:last-child:nth-child(odd) { grid-column: span 2; }
 
 /* Start-up: what is happening and how far it has come. */
 #loading {
@@ -158,6 +169,9 @@ td { text-align: end; font-variant-numeric: tabular-nums; }
 tr.apart > * { border-block-start: 1px solid var(--line); padding-block-start: 6px; }
 tr.apart + tr > * { padding-block-start: 1px; }
 .controls { display: grid; gap: 6px; margin-block-start: 12px; }
+#weather { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: 8px 14px; }
+#weather:empty { display: none; }
+#weather label { grid-column: span 2; }
 .controls button {
     font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px;
     min-block-size: 28px; padding: 4px 8px; text-align: start; display: flex; justify-content: space-between; cursor: pointer;
@@ -187,6 +201,8 @@ kbd { font: inherit; color: var(--quiet); }
 .js.cannot #loading, .js.cannot #panel, .js.cannot #rate { display: none; }
 #about > div { max-inline-size: 36em; display: grid; justify-items: center; gap: 14px; text-align: center; }
 #about h2 { margin: 0; }
+/* The start view as the card draws it, for those who cannot. Kept waiting until the card is shown. */
+#about .seen { inline-size: min(100%, 52vh); block-size: auto; border-radius: 10px; border: 1px solid var(--line); margin-block-end: 6px; }
 #about .lede { margin: 0; color: var(--ink); }
 #about .why { margin: 0; padding: 10px 14px; border: 1px solid #ff8d8d66; border-radius: 8px; background: #2a0d1066; color: #ffe3e3; }
 #about .note { font-size: 14px; color: var(--quiet); }
@@ -221,6 +237,142 @@ html:not(.js) #loading, html:not(.js) #panel, html:not(.js) #view { display: non
     <h1 class="visually-hidden">mote.gs, whole worlds drawn as splats</h1>
     <canvas id="view" role="img" aria-label="A world in the sun, drawn with millions of splats"></canvas>
 
+    <dialog id="destinations" aria-labelledby="route-title">
+        <header><h2 id="route-title">Destinations</h2><button id="leave-routes" type="button" aria-label="Close destinations">Esc</button></header>
+        <input id="find-world" type="search" aria-label="Find a destination" placeholder="Search worlds, regions and wildlife" autocomplete="off" autofocus>
+        <button id="solar-overview" type="button" aria-label="Solar system">
+            <span>Solar system<small>Open orbit map</small></span>
+            <svg viewBox="-24 0 442 76" aria-hidden="true">
+                <defs>
+                    <radialGradient id="sun-glow">
+                        <stop stop-color="#fffad6"/><stop offset=".29" stop-color="#ffac46"/>
+                        <stop offset=".31" stop-color="#ff8d2b" stop-opacity=".5"/><stop offset="1" stop-color="#f97222" stop-opacity="0"/>
+                    </radialGradient>
+                    <radialGradient id="night-side" cx=".2" cy=".32" r=".82">
+                        <stop stop-color="white" stop-opacity=".46"/><stop offset=".32" stop-opacity="0"/>
+                        <stop offset=".96" stop-color="#000619" stop-opacity=".91"/>
+                    </radialGradient>
+                    <linearGradient id="jovian" x2="0" y2="1">
+                        <stop stop-color="#b4977c"/><stop offset=".27" stop-color="#ffe4c1"/>
+                        <stop offset=".34" stop-color="#b06540"/><stop offset=".46" stop-color="#fff2d6"/>
+                        <stop offset=".60" stop-color="#ebd5b9"/><stop offset=".65" stop-color="#a35134"/>
+                        <stop offset=".8" stop-color="#ebd3af"/><stop offset="1" stop-color="#a68b7c"/>
+                    </linearGradient>
+                </defs>
+                <g fill="none" stroke="#90b5d3" opacity=".23" stroke-width=".8">
+                    <path d="M66 -5 Q116 38 66 81 M105 -5 Q142 38 105 81 M142 -5 Q173 38 142 81 M177 -5 Q202 38 177 81"/>
+                    <path d="M228 -5 Q250 38 228 81 M291 -5 Q307 38 291 81 M342 -5 Q356 38 342 81 M387 -5 Q399 38 387 81"/>
+                </g>
+                <circle cx="41" cy="38" r="63" fill="url(#sun-glow)"/>
+                <circle cx="89" cy="26" r="4" fill="#c6afa1"/>
+                <circle cx="122" cy="51" r="7" fill="#f3b873"/>
+                <circle cx="156" cy="23" r="8" fill="#379eff"/>
+                <path d="M150 19l4 -3 5 4 -4 3 2 5 -4 -1 -2 -5Z" fill="#83d8aa"/>
+                <circle cx="187" cy="56" r="5.5" fill="#ee8053"/>
+                <circle cx="239" cy="35" r="19" fill="url(#jovian)"/>
+                <g transform="translate(298 51) rotate(-17)">
+                    <ellipse rx="27" ry="6.8" fill="none" stroke="#c3a572" stroke-width="4"/>
+                    <circle r="14" fill="#f9d793"/><circle r="14" fill="url(#night-side)"/>
+                    <path d="M-27 0 A27 6.8 0 0 0 27 0" fill="none" stroke="#f4dbae" stroke-width="3.5"/>
+                </g>
+                <circle cx="348" cy="22" r="10" fill="#82e1ed"/>
+                <circle cx="392" cy="47" r="10" fill="#4879ff"/>
+                <g fill="url(#night-side)">
+                    <circle cx="89" cy="26" r="4"/><circle cx="122" cy="51" r="7"/><circle cx="156" cy="23" r="8"/>
+                    <circle cx="187" cy="56" r="5.5"/><circle cx="239" cy="35" r="19"/>
+                    <circle cx="348" cy="22" r="10"/><circle cx="392" cy="47" r="10"/>
+                </g>
+            </svg>
+            <span aria-hidden="true">↗</span>
+        </button>
+        <div id="travel-list">
+            <div id="routes"></div>
+            <div id="excursions"></div>
+        </div>
+        <p id="no-route" hidden>No matching destination</p>
+        <footer>↑ ↓ Select <span>·</span> Enter Confirm <span>·</span> Tab Close</footer>
+    </dialog>
+
+    <div id="phenomena" role="group" aria-label="Phenomena" hidden>
+        <select id="event-name" aria-label="Choose a phenomenon"></select>
+        <button id="event-play">Play</button>
+        <button id="event-reset" title="Return to the opening view">Reframe</button>
+        <button id="event-next">Next →</button>
+        <button id="event-clean" title="Hide controls. Esc brings them back.">Clean view</button>
+        <button id="event-close" aria-label="Close phenomenon">×</button>
+        <input id="moment" type="range" min="0" max="1000" aria-label="Time in the scene">
+    </div>
+    <div id="terraform" role="group" aria-label="Terraform Mars" hidden>
+        <strong id="terra-state"></strong>
+        <button id="terra-orbit">Orbit</button>
+        <button id="terra-shore">Shore</button>
+        <button id="terra-close" aria-label="Close terraforming controls">×</button>
+        <input id="terra-date" aria-label="Terraforming progress" type="range" min="0" max="1000" value="0">
+        <div id="terra-stages">
+            <button data-stage="0">Red</button>
+            <button data-stage="0.55">Water</button>
+            <button data-stage="1">Life</button>
+        </div>
+        <small id="terra-hint">Drag to rotate</small>
+        <button id="terra-play">Play</button>
+    </div>
+    <div id="pilot" hidden>
+        <button id="terraform-open" hidden>Terraform</button>
+        <span id="from-world"></span><span aria-hidden="true">→</span>
+        <select id="to-world" aria-label="Flight destination"></select>
+        <button id="depart" type="button">Fly ↵</button>
+    </div>
+    <div id="school" role="group" aria-label="Fish school" hidden>
+        <strong>Fish school</strong>
+        <button id="swim-through" type="button" aria-pressed="false">Swim through</button>
+        <button id="swim-gold" type="button" aria-pressed="false">Follow gold</button>
+        <small>↑ to swim · Y to pause</small>
+        <button id="swim-exit" type="button">Fly · Esc</button>
+    </div>
+    <div id="macro" role="group" aria-label="Macro lens" hidden>
+        <button id="macro-prev" type="button" aria-label="Previous insect">‹</button>
+        <strong id="specimen"></strong>
+        <button id="macro-next" type="button" aria-label="Next insect">›</button>
+        <span class="measure"><span id="scale"></span></span>
+        <button id="macro-body" type="button">Body</button>
+        <button id="macro-shell" type="button">Shell</button>
+        <button id="macro-eye" type="button">Eye</button>
+        <button id="macro-pollen" type="button" hidden>Pollen</button>
+        <span id="bloom-controls" hidden>
+            <button id="bloom-flower" type="button">Flower</button>
+            <input id="bloom-phase" type="range" min="0" max="1000" value="0" aria-label="Flower to dragonfly">
+            <button id="bloom-fly" type="button">Dragonfly</button>
+            <button id="bloom-slow" type="button" aria-label="Half speed" aria-pressed="false">½×</button>
+            <button id="bloom-loop" type="button" aria-pressed="true">Loop</button>
+        </span>
+        <small>Wheel to zoom · Drag to turn · Right drag to pan · Y to pause</small>
+        <button id="macro-exit" type="button">Fly · Esc</button>
+    </div>
+    <output id="passage" hidden></output>
+    <section id="solar" hidden aria-label="Solar system">
+        <div id="labels"></div>
+        <header>
+            <div aria-live="polite">
+                <small id="kind"></small>
+                <strong id="destination"></strong>
+            </div>
+            <div>
+                <button id="pause-orbits"></button>
+                <button id="back-orbit"></button>
+            </div>
+        </header>
+        <div id="companions" role="group" aria-label="Planet and moons"></div>
+        <footer>
+            <button id="journey">Fly there</button>
+            <button id="approach"></button>
+            <button id="terra-map" hidden>Terraform</button>
+            <button id="rings" hidden>Rings</button>
+            <button id="pole" hidden>North pole</button>
+            <button id="land"></button>
+            <p>Drag to turn <span>·</span> Scroll or ↑ ↓ to fly <span>·</span> Tab Destinations <span>·</span> H Hide</p>
+            <nav aria-label="Fly to"></nav>
+        </footer>
+    </section>
     <section id="loading" aria-label="Starting mote.gs">
         <svg class="mark" aria-hidden="true"><use href="#mote-mark"/></svg>
         <p class="word" aria-hidden="true"><span class="mote">mote</span><span class="gs">.gs</span></p>
@@ -249,18 +401,20 @@ html:not(.js) #loading, html:not(.js) #panel, html:not(.js) #view { display: non
             </div>
         </div>
         <div id="panel-body">
+            <div class="controls" id="weather"></div>
             <table>
                 <caption class="visually-hidden">Readouts</caption>
                 <tbody id="rows"></tbody>
             </table>
             <div class="controls" id="controls"></div>
-            <p id="help">Click the picture to look around, Esc to let go. W A S D to move, Shift faster, wheel sets the speed. Flying: Space up, C down. Walking: C kneels. Hold L and move the mouse to drag the sun.</p>
+            <p id="help">Press 7 to fly through the lights. Move or press Esc to take over. Click the picture to look around, Esc to let go. W A S D or arrows to move, Shift faster, wheel sets the speed. Space climbs and C descends. Hold Home to level the horizon. On foot C kneels. Hold L and move the mouse to drag the sun.</p>
         </div>
     </aside>
     <output id="rate" title="Frames a second" hidden></output>
 
     <section id="about" aria-labelledby="about-title">
         <div>
+            <img class="seen" src="/og.jpg" width="1200" height="630" loading="lazy" decoding="async" alt="Birds above wildflowers and a pine wood, with clouds over snowy mountains, drawn by mote.gs">
             <svg class="mark" aria-hidden="true"><use href="#mote-mark"/></svg>
             <h2 id="about-title" class="word"><span class="mote">mote</span><span class="gs">.gs</span></h2>
             <p class="lede">A WebGPU engine that draws whole worlds as Gaussian splats made straight from a density field, with no training, from orbit down to a pebble. Open source, in TypeScript and hand-written WGSL.</p>

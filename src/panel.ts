@@ -13,6 +13,7 @@ export const byId = <T extends HTMLElement>(id: string): T => {
 export interface Control {
     readonly label: string;
     readonly key: string;
+    readonly primary?: boolean;
     /** A switch reports its state; a plain action returns nothing. */
     readonly state?: () => boolean;
     readonly act: () => void;
@@ -50,6 +51,7 @@ export class Panel {
             act: () => { this.rateShown = !this.rateShown; this.place(); },
         }];
         const box = byId('controls');
+        const weather = byId('weather');
         for (const slide of slides) {
             const label = document.createElement('label');
             const said = document.createElement('output');
@@ -58,7 +60,7 @@ export class Panel {
             Object.assign(input, { min: String(slide.least), max: String(slide.most), step: String(slide.step) });
             label.append(slide.label, said, input);
             input.addEventListener('input', () => { slide.set(input.valueAsNumber); this.follow(); });
-            box.append(label);
+            weather.append(label);
             this.sliders.push({ slide, input, said });
         }
         for (const control of controls) {
@@ -68,13 +70,14 @@ export class Panel {
             key.textContent = control.key;
             button.append(control.label, key);
             button.addEventListener('click', () => this.run(control));
-            box.append(button);
+            (control.primary ? weather : box).append(button);
             this.buttons.push({ control, button });
         }
         window.addEventListener('keydown', (event) => {
             if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
             if (event.code === 'KeyH') { this.toggle(); return; }
-            const hit = controls.find((c) => event.code === `Key${c.key}`);
+            const hit = controls.find((c) => event.code === `Key${c.key}` || event.code === `Digit${c.key}`
+                || (c.key === '-' && event.code === 'Minus') || (c.key === '=' && event.code === 'Equal'));
             if (hit) this.run(hit);
         });
         this.toggler.addEventListener('click', () => this.toggle());

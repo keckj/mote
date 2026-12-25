@@ -1,5 +1,5 @@
 /**
- * WHY: opens a page in the installed Chrome, without a window, on the real graphics card, so checks and
+ * WHY: opens a page in the installed Chrome on the real graphics card, so checks and
  * timings run in exactly what the owner uses. Talks to it over the DevTools protocol; no packages.
  *
  * Adapted from a harness in the author's other projects. It starts Chrome with no unsafe
@@ -20,6 +20,8 @@ export interface Page {
 }
 
 export interface PageOptions {
+    /** Use the real Linux launcher, window and monitor for the viewer benchmark. */
+    readonly viewer?: boolean;
     readonly width?: number;
     readonly height?: number;
     /** Exact pass times instead of steps of 0.1 ms. Only for measuring. */
@@ -32,7 +34,7 @@ function findChrome(): string {
         'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
         `${process.env.LOCALAPPDATA ?? ''}/Google/Chrome/Application/chrome.exe`,
         'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-        '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        '/usr/bin/google-chrome', `${os.homedir()}/tools/chrome-cft/chrome-linux64/chrome`, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     ];
     const found = places.find((p) => fs.existsSync(p));
     if (!found) throw new Error('No Chrome or Edge found on this computer.');
@@ -92,9 +94,13 @@ const pause = (ms: number): Promise<void> => new Promise((done) => { setTimeout(
 export async function openPage(url: string, options: PageOptions = {}): Promise<Page> {
     const { width = 1280, height = 720 } = options;
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mote-chrome-'));
-    const chrome = spawn(findChrome(), [
+    const chrome = spawn(options.viewer ? 'bash' : findChrome(), options.viewer ? [
+        'scripts/play-linux.sh', '--bench', home, url,
+    ] : [
         '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`,
         '--enable-gpu', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []),
+        // Headless Linux needs Vulkan for WebGPU, but the driver need not offer VK_EXT_headless_surface.
+        ...(process.platform === 'linux' ? ['--enable-features=Vulkan', '--disable-vulkan-surface'] : []),
         '--force_high_performance_gpu', `--window-size=${width},${height}`, '--hide-scrollbars',
         '--no-first-run', '--no-default-browser-check', '--disable-extensions',
         ...(options.exactTimes ? ['--enable-webgpu-developer-features'] : []),
@@ -104,7 +110,10 @@ export async function openPage(url: string, options: PageOptions = {}): Promise<
     const stop = async (): Promise<void> => {
         const gone = new Promise<void>((done) => { chrome.once('exit', () => done()); });
         if (chrome.exitCode === null) { chrome.kill(); await Promise.race([gone, pause(4000)]); }
-        fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 150 });
+        // Chrome's helpers may still write to the profile for a moment after it has gone. A profile
+        // left in the temporary folder is no reason to fail a run that has already given its answer.
+        try { fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 150 }); }
+        catch { await pause(1000); try { fs.rmSync(home, { recursive: true, force: true }); } catch { /* left behind */ } }
     };
 
     try {
@@ -142,8 +151,14 @@ export async function openPage(url: string, options: PageOptions = {}): Promise<
         await tools.send('Runtime.enable');
         await tools.send('Log.enable');
         await tools.send('Page.enable');
-        await tools.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-        await tools.send('Page.navigate', { url });
+        if (!options.viewer) {
+            await tools.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+            // On a fresh Linux profile the first adapter can expire as
+            // Chrome brings Vulkan up. Let it settle on about:blank,
+            // with logging already on, before the game asks for a device.
+            if (process.platform === 'linux') await pause(750);
+            await tools.send('Page.navigate', { url });
+        }
 
         const evaluate = async <T>(expression: string, timeoutMs = 120_000): Promise<T> => {
             const answer = await tools.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeoutMs) as {
@@ -172,7 +187,7 @@ export async function ready(page: Page, seconds = 60): Promise<void> {
     for (let i = 0; i < seconds * 5; i++) {
         const state = await page.evaluate<string | null>('document.documentElement?.dataset?.ready ?? null').catch(() => null);
         if (state === 'true') return;
-        if (state === 'failed') throw new Error(await page.evaluate<string>('document.getElementById("trouble")?.textContent ?? "the page failed"'));
+        if (state === 'failed') throw new Error(await page.evaluate<string>('document.getElementById("trouble")?.textContent || document.getElementById("why")?.textContent || "the page failed"'));
         await pause(200);
     }
     throw new Error(`the page was not ready after ${seconds} s${page.trouble.length ? `: ${page.trouble[0]}` : ''}`);

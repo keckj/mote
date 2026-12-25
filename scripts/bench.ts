@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import type { Report } from '../src/bench/bench.ts';
 import { openPage, ready } from './chrome.ts';
+import { viewer } from './viewer.ts';
 import { serve } from './serve.ts';
 
 /** Percent busy, the highest of a few looks, or null where the tool is missing. */
@@ -29,28 +30,39 @@ if (before !== null && before > 20 && !process.argv.includes('--anyway')) {
 }
 
 const server = await serve();
-try {
-    const page = await openPage(`${server.url}bench.html`, { exactTimes: true });
+async function measure(): Promise<void> {
+    if (process.argv.includes('explore')) {
+        const { explore } = await import('./trailer/explore.ts');
+        return explore(server.url);
+    }
+    if (process.argv.includes('viewer')) return viewer(server.url);
+    const name = ['mushrooms','canopy','clouds'].find(arg => process.argv.includes(arg));
+    const focus = name ? '?' + name : '';
+    const page = await openPage(`${server.url}bench.html${focus}`, { exactTimes: true });
     try {
-        await ready(page, 180);
+        // All nine 4K views have to settle at three settings each, including both flights at the lake.
+        await ready(page, 600);
         const report = await page.evaluate<Report>('window.report');
         console.log(`${report.card}, ${report.size}, ${new Date().toLocaleDateString('sv-SE')}\n`);
-        console.log('| View | Splats | Cut ms | Splat ms | M splats / ms | Shade ms |\n| --- | ---: | ---: | ---: | ---: | ---: |');
+        if (report.rows.length) console.log('| View | Splats | Cut ms | Splat ms | M splats / ms | Shade ms |\n| --- | ---: | ---: | ---: | ---: | ---: |');
         for (const r of report.rows) {
             console.log(`| ${r.name} | ${(r.splats / 1e6).toFixed(2)} M | ${r.cut.toFixed(2)} | ${r.splat.toFixed(2)} | ${(r.splats / 1e6 / r.splat).toFixed(1)} | ${r.shade.toFixed(2)} |`);
         }
         const names = Object.keys(report.ground[0]?.ms ?? {});
-        console.log(`\n| Ground | Splats | Bricks | ${names.join(' | ')} |\n| --- | ---: | ---: | ${names.map(() => '---:').join(' | ')} |`);
-        for (const g of report.ground) console.log(`| ${g.name} | ${(g.splats / 1e6).toFixed(1)} M | ${g.bricks} | ${names.map((n) => g.ms[n]!.toFixed(2)).join(' | ')} |`);
+        if (names.length) console.log(`\n| Ground | Splats | Bricks | ${names.join(' | ')} |\n| --- | ---: | ---: | ${names.map(() => '---:').join(' | ')} |`);
+        for (const g of report.ground) console.log(`| ${g.name} | ${(g.splats / 1e6).toFixed(1)} M | ${g.bricks} | ${names.map((n) => g.ms[n]?.toFixed(2) ?? 'n/a').join(' | ')} |`);
         const passes = Object.keys(report.upscale[0]?.ms ?? {});
         console.log(`\n| 4K screen | Drawn | Bricks | Splats | Whole frame ms | ${passes.join(' | ')} |\n| --- | --- | ---: | ---: | ---: | ${passes.map(() => '---:').join(' | ')} |`);
-        for (const u of report.upscale) console.log(`| ${u.name} | ${u.drawn} | ${u.bricks} | ${(u.splats / 1e6).toFixed(1)} M | ${u.whole.toFixed(2)} | ${passes.map((n) => u.ms[n]!.toFixed(2)).join(' | ')} |`);
-        console.log('\n| Rays | Count | ms | M rays / ms |\n| --- | ---: | ---: | ---: |');
+        for (const u of report.upscale) console.log(`| ${u.name} | ${u.drawn} | ${u.bricks} | ${(u.splats / 1e6).toFixed(1)} M | ${u.whole.toFixed(2)} | ${passes.map((n) => u.ms[n]?.toFixed(2) ?? 'n/a').join(' | ')} |`);
+        if (report.rays.length) console.log('\n| Rays | Count | ms | M rays / ms |\n| --- | ---: | ---: | ---: |');
         for (const r of report.rays) console.log(`| ${r.name} | ${(r.rays / 1e6).toFixed(2)} M | ${r.ms.toFixed(2)} | ${(r.rays / 1e6 / r.ms).toFixed(1)} |`);
         for (const text of [...report.errors, ...page.trouble]) console.log(`\nERROR ${text}`);
     } finally {
         await page.close();
     }
+}
+try {
+    await measure();
 } finally {
     await server.close();
 }

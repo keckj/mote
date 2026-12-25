@@ -40,6 +40,9 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
     // Ground that is still coarse may lie close: splats wider than the screen, or with their middle behind the
     // eye. A loop over their pixels would hold up everything, and leaving them out left holes at your feet.
     if (z < footprint || footprint * F.focal > F.widest * z) {
+        // A magnified page may fill the frame with just a few discs.
+        // Reject the rest before reserving space. Allow a pixel for jitter.
+        if ((F.flags & MAGNIFYING) != 0u && !in_view(F, rel, footprint + max(0.0,z) / F.focal)) { return; }
         if (z + footprint > F.near) {
             let w = atomicAdd(&wide.count, 1u);
             if (w < arrayLength(&wide.ids)) { wide.ids[w] = id; }

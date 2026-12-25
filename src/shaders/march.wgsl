@@ -38,7 +38,7 @@ fn coarse(leaf: Leaf, p: vec3f) -> vec4f {
     let h = leaf.edge / 16.0;
     if (leaf.source == NONE) {
         let world = p - F.middle;
-        return vec4f(normalize(world), base_height(world) / h);
+        return vec4f(normalize(world), (length(world) - F.body_radius) / h);
     }
     let half_ = vec3f(leaf.at & vec3i(1)) * 8.0;
     let q = clamp(half_ + (p - leaf.low) / (2.0 * h), vec3f(0.0), vec3f(16.0));

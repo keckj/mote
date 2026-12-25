@@ -46,12 +46,12 @@ export class PassTimer {
     }
 
     /** Spread into a pass descriptor: `{ label, ...timer.pass('splat') }`. */
-    pass(name: string): { timestampWrites?: GPUComputePassTimestampWrites } {
+    pass(name: string, last = name === LAST): { timestampWrites?: GPUComputePassTimestampWrites } {
         if (!this.slot || !this.set) return {};
         if (!this.each) {
             const first = this.slot.names.length === 0;
             if (first) this.slot.names.push('whole');
-            if (name === LAST) return { timestampWrites: { querySet: this.set, endOfPassWriteIndex: 1 } };
+            if (last) return { timestampWrites: { querySet: this.set, endOfPassWriteIndex: 1 } };
             return first ? { timestampWrites: { querySet: this.set, beginningOfPassWriteIndex: 0 } } : {};
         }
         const i = this.slot.names.push(name) - 1;

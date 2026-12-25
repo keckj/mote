@@ -9,6 +9,9 @@ import { DEFAULT_LOOK, Renderer, type Pops } from '../gpu/frame.ts';
 import { Records, structLayout } from '../gpu/layout.ts';
 import { COMMON, bind, computeProgram, shaderText } from '../gpu/programs.ts';
 import { lightChecks } from './light.ts';
+import { lifeChecks } from './life.ts';
+import { landingLooksRound } from './landing.ts';
+import { rotation } from './rotation.ts';
 import { upscaleChecks } from './upscale.ts';
 import { PAGE_SPLATS, buildMarbles, marbleField, type MarbleSpec, type Marbles } from '../scene/marbles.ts';
 import { FIELD_BYTES, RADIUS, buildGround, type Ground } from '../world/ground.ts';
@@ -825,7 +828,7 @@ async function remake(gpu: Gpu, renderer: Renderer, ground: Ground): Promise<GPU
     for (let part = 0; part * PART * LIST_BYTES < r.lists.size; part++) {
         const lists = { buffer: r.lists, offset: part * PART * LIST_BYTES };
         run(r.gather, bind(gpu, r.gather, lists, nodes, field, renderer.uniform), null, part * 24);
-        run(r.refine, bind(gpu, r.refine, lists, field, null, null, r.fresh), null, part * 24 + 12);
+        run(r.refine, bind(gpu, r.refine, lists, field, renderer.uniform, ground.ground!.streams, r.fresh), null, part * 24 + 12);
         run(r.missed, bind(gpu, r.missed, lists, ground.pages, r.fresh, null, tally), null, part * 24);
         const count_ = liftStones ? r.lifted : r.hanging;
         run(count_, bind(gpu, count_, lists, null, r.fresh, null, null, null, hanging), null, part * 24);
@@ -991,6 +994,7 @@ async function groundChecks(gpu: Gpu, renderer: Renderer): Promise<void> {
     await renderer.setScene(ground);
     const camera = new Camera();
     camera.round = true;
+    camera.bodyRadius = RADIUS;
     renderer.round = true;
     /** Stands the camera over a place on the world and turns its gaze: to the side, and up or down. */
     const stand = async (place: Vec3, above: number, side: number, pitch: number): Promise<void> => {
@@ -1267,6 +1271,9 @@ async function groundChecks(gpu: Gpu, renderer: Renderer): Promise<void> {
     ];
     for (const [name, place, above] of heights) {
         await check(`Colour holds on the way to orbit, ${name} from ${above} m`, async () => {
+            // Stand turns relative to the preceding view. Compare the
+            // same patch whether this height runs alone or after another.
+            camera.heading = [0, 0, 1];
             await stand(place, above, 0.7, -1.25);
             const tones: Tones[] = [];
             let finer: Seen | null = null;
@@ -1398,6 +1405,44 @@ async function groundChecks(gpu: Gpu, renderer: Renderer): Promise<void> {
             return report;
         });
     }
+    // Keep the first metre controllable, then reach space on the slow lake
+    // wheel setting. Use simulation steps so a slow card gets the same flight.
+    await check('Fast flight, climb into space and let go', async () => {
+        renderer.resize(960, 540);
+        camera.heading = [30, 14, 20];
+        await stand([0.2, 0.6, -0.8], 1.7, 0, 0.28);
+        const walker = new Walker();
+        renderer.onFeet = (...args) => walker.hear(...args);
+        camera.walking = false;
+        camera.speed = 12;
+        camera.guide = (_, wish) => walker.guide(camera, wish);
+        camera.halt = () => walker.halt(camera);
+        const advance = async (count: number) => {
+            while (count--) {
+                camera.step(1 / 60);
+                walker.step(camera, renderer, 1 / 60);
+                renderer.frame(camera.view(), null);
+                await idle(gpu);
+            }
+            return Math.hypot(...camera.eye);
+        };
+        try {
+            const start = await advance(16);
+            camera.held.add('Space');
+            const first = await advance(60) - start;
+            const climb = await advance(8 * 60) - start;
+            camera.held.clear();
+            const drift = await advance(60) - start - climb;
+            const report = `${first.toFixed(1)} m in the first second, ${Math.round(climb / 1000)} km in nine, ${(100 * drift / climb).toFixed(1)} % further after release`;
+            must(first > 4 && first < 24 && climb > 100000 && drift > 0 && drift < 0.12 * climb, report);
+            return report;
+        } finally {
+            camera.held.clear();
+            camera.guide = camera.halt = null;
+            renderer.soon = renderer.feet = renderer.onFeet = null;
+            renderer.speed = [0, 0, 0];
+        }
+    });
     // With the same keys held the speed must not swing with the land below, nor depend on how long frames take.
     await check('Fast flight, as smooth as it is fast', async () => {
         const said: string[] = [];
@@ -1543,16 +1588,23 @@ async function groundChecks(gpu: Gpu, renderer: Renderer): Promise<void> {
                     if (post.length > 5) walker.hear(...post.shift()!);
                 };
                 camera.walking = false;
-                camera.look(under(turn, away, -high), target);
+                const start = under(turn, away, -high);
+                camera.look(start, target);
+                renderer.feet = null;
                 renderer.deep = 20;
                 await settle(gpu, renderer, ground, camera);
-                for (let tries = 0; tries < 9; tries++) {
+                // Each trial starts higher than the last. A trial inside the overhang can push the
+                // eye back down by the full step, leaving the next trial in the very same rock.
+                for (let tries = 0; tries < 24; tries++) {
+                    if (tries > 0) {
+                        camera.eye = start.map((v, k) => v + up[k]! * (12 * tries)) as Vec3;
+                        walker.forget();
+                        post.length = 0;
+                    }
                     for (let i = 0; i < 12; i++) { walker.step(camera, renderer, 1 / 60); renderer.frame(camera.view(), null); await idle(gpu); }
-                    if (walker.nearest > 4) break;
-                    camera.eye = camera.eye.map((v, k) => v + up[k]! * 12) as Vec3;
-                    walker.forget();
-                    post.length = 0;
+                    if (Number.isFinite(walker.nearest) && walker.nearest > 4) break;
                 }
+                must(Number.isFinite(walker.nearest) && walker.nearest > 4, `flight ${n} could not find air to start in`);
                 await settle(gpu, renderer, ground, camera);
                 camera.look(camera.eye, target);
                 camera.guide = (_, wish) => walker.guide(camera, wish);
@@ -1721,9 +1773,11 @@ async function groundChecks(gpu: Gpu, renderer: Renderer): Promise<void> {
     const tools = {
         gpu, renderer, ground, camera, check, must, stand, under, leaning: LEANING, read: (buffer: GPUBuffer, bytes?: number) => read(gpu, buffer, bytes),
         settle: () => settle(gpu, renderer, ground, camera), idle: () => idle(gpu),
+        picture: (texture: GPUTexture) => picture(gpu,texture),
     };
     await lightChecks(tools);
     await upscaleChecks(tools);
+    await lifeChecks(tools);
     ground.destroy();
 
     // Walks and turns with room for far too little, so that bricks are let go and made again all the time.
@@ -1759,6 +1813,41 @@ async function groundChecks(gpu: Gpu, renderer: Renderer): Promise<void> {
     });
 }
 
+// Average over directions on the whole sphere. None of the three axes
+// should consistently cross more coasts, and a blank map must fail too.
+async function regionBalance(gpu: Gpu): Promise<string> {
+    const { device } = gpu;
+    const count = 4096;
+    const worlds = ['Mercury','Venus','Mars','Moon','Io','Europa','Titan'];
+    const program = await computeProgram(gpu,'check-regions');
+    const samples = device.createBuffer({size:count*worlds.length*16,usage: GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(program);
+    pass.setBindGroup(0,bind(gpu,program,samples));
+    pass.dispatchWorkgroups(count/64,worlds.length);
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    const data = new Float32Array(await read(gpu,samples));
+    samples.destroy();
+    const ratios = worlds.map((world,i) => {
+        const sums = [0,0,0];
+        let wet = 0;
+        for (let j=0; j<count; j++) {
+            const index = (count*i+j)*4;
+            for (let k=0; k<3; k++) sums[k] += data[index+k]!;
+            wet += data[index+3]!;
+        }
+        const low = Math.min(...sums)/count, high = Math.max(...sums)/count;
+        const detail = `${world} changes ${low.toFixed(3)} to ${high.toFixed(3)}, mean basin ${(wet/count).toFixed(2)}`;
+        must(low>0.075 && high<0.24 && wet>0.20*count && wet<0.75*count,detail);
+        return high/low;
+    });
+    const detail = 'basin variation by axis, worst ratio '+Math.max(...ratios).toFixed(2)+', Mars '+ratios[2]!.toFixed(2);
+    must(Math.max(...ratios)<1.24,detail);
+    return detail;
+}
+
 async function main(): Promise<void> {
     const gpu = await openGpu(() => undefined);
     const renderer = new Renderer(gpu, navigator.gpu.getPreferredCanvasFormat());
@@ -1766,6 +1855,7 @@ async function main(): Promise<void> {
     // Shape and colour are checked in plain light. What real light does has checks of its own: light.ts.
     renderer.look.plain = true;
 
+    await check('Living regions have no preferred axis', () => regionBalance(gpu));
     await check('Frame record reaches the shader', () => recordArrives(gpu, 'Frame'));
     await check('Page record reaches the shader', () => recordArrives(gpu, 'Page'));
     await check('The ground is kept in halves that round as f16 does', () => halvesRound(gpu));
@@ -1774,11 +1864,13 @@ async function main(): Promise<void> {
 
     await check('Places hold on a world as large as the Earth', () => placesHold(gpu));
     await check('The governor keeps frames short on every card', governorHolds);
+    await check('A landing on a moon looks round for a hole', async () => landingLooksRound(must));
     await check('A marble keeps its size as you come closer', () => keepsItsSize(gpu, renderer));
     const specs: MarbleSpec[] = marbleField(1e6);
     const scene = await buildMarbles(gpu, specs);
     const splats = await unpack(gpu, scene);
     await renderer.setScene(scene);
+    await check('Living globe textures follow the rotation', () => rotation(gpu, renderer));
     await check('Splats lie on their sphere', async () => onTheSphere(scene, splats));
     await check('Any first part of a page covers it', async () => evenOrder(scene, splats));
 

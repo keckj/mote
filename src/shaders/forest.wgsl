@@ -24,7 +24,7 @@ struct Node {
     state  : u32,
     born   : f32,       // seconds
     slide  : f32,       // 0: looks like its parent. 1: looks like itself
-    spare0 : u32,
+    birth_speed : f32,  // metres per second when the patch arrived
     spare1 : u32,
 }
 
@@ -61,7 +61,10 @@ fn slope_allows(page: Page, spot: vec3f) -> f32 {
     let rel = spot - from_eye(F, page.origin) - page.centre;
     let away = length(rel);
     if (page.count == 0u || away < 2.0 * page.reach) { return 1.0; }
-    return pow(clamp(dot(rel, page.axis) / away + 0.8 * page.uneven, 0.12, 1.0), 0.3);
+    // At stone scales the surface includes sides facing the eye even
+    // where the soil lies edge on. Keep those silhouettes a little finer.
+    let grazing = select(0.12, 0.21, page.size <= 32.0 && page.size >= 0.125);
+    return pow(clamp(dot(rel, page.axis) / away + 0.8 * page.uneven, grazing, 1.0), 0.3);
 }
 
 // How many times too large a brick's cells look from `spot`, before the slope. Above 1 it should be split.

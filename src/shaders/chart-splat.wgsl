@@ -44,9 +44,11 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
     let f_pos = max(facing, 0.025);
     let p = on_chart(chart, rel);
     let at = p.xy * f32(size);
-    let thinned = near_sun * smoothstep(1.0, 0.45, page.spacing / chart.texel);
+    let thinned = near_sun * (1.0 - smoothstep(0.45, 1.0, page.spacing / chart.texel));
     let r0 = min(F.radius * max(page.spacing, chart.texel) / chart.texel, WIDEST);
-    let r = min(max(r0, F.radius * max(page.spacing, chart.texel * mix(1.0, 1.25, thinned)) / chart.texel), WIDEST);
+    // Cover a texel out to its corner on the cliff charts. Keep heights within the original radius.
+    let extra = select(0.0, 0.7071 * cliff_scale(chart.texel, chart.half_), is_sun);
+    let r = min(max(r0, F.radius * mix(1.0, 1.25, thinned)) + extra, WIDEST);
     let lo = max(vec2i(ceil(at - r - 0.5)), vec2i(0));
     let hi = min(vec2i(floor(at + r - 0.5)), vec2i(i32(size) - 1));
     // Along the plane of the disc: how much higher for a step to the right, and up. On a steep stone or thinned cliff

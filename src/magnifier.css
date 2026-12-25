@@ -1,0 +1,52 @@
+/* A ruler at the plane of focus. Keep the centre clear when the lens turns. */
+:is(#macro,#school):not([hidden]) {
+    position: fixed; bottom: 20px; left: 50%; translate: -50% 0; display: flex;
+    align-items: center; gap: 12px; border-radius: 12px; border: 1px solid var(--line);
+    background: rgb(6 10 18 / .84); color: var(--ink); padding: 8px 10px 8px 16px;
+    font: 12px var(--mono); white-space: nowrap; user-select: none;
+}
+[data-solar] :is(#macro,#school):not([hidden]) { display: none; }
+/* On a screen of middling width the centred bar ran under the open panel and lost its first
+   buttons. Keep it centred where there is room, and beside the panel where there is not. */
+@media (min-width: 1000px) {
+    :root:has(#panel:not(.shut)) :is(#macro,#school):not([hidden]) {
+        left: 354px; right: 354px; translate: none; width: max-content; margin-inline: auto;
+    }
+}
+:is(#macro,#school) strong { font: 500 15px var(--sans); min-width: 103px; text-align: center; }
+:is(#macro,#school) small { font: inherit; color: var(--quiet); }
+:is(#macro,#school) button { font: inherit; padding: 6px 9px; color: inherit; cursor: pointer;
+    background: transparent; border: 1px solid var(--line); border-radius: 6px; }
+:is(#macro,#school) button:hover { border-color: var(--mark); color: var(--mark); }
+#macro .measure { width: 100px; display: grid; justify-items: center; }
+#scale { color: var(--mark); text-align: center; font-size: 11px; }
+#scale::after { content: ''; display: block; height: 4px; border: 1px solid; border-top: 0; margin-top: 2px; }
+#macro :is(#macro-prev,#macro-next) { border: 0; font: 21px/1 var(--sans); padding: 4px; color: var(--mark); }
+@media (max-width: 1200px) { #macro small { display: none; } }
+@media (max-width: 650px) { #macro strong { display: none; } #macro:not([hidden]) { bottom: 38px; gap: 6px; padding: 6px; } }
+@media (max-width: 420px) { #macro button { padding: 6px 4px; } #macro .measure { width: 78px; } }
+@media (max-width: 380px) { #macro:not([hidden]) { gap: 3px; } #macro .measure { display: none; } }
+#macro.bloom :is(#macro-prev,#macro-next,#macro-body,#macro-eye,#macro-shell) { display: none; }
+#bloom-controls:not([hidden]) { display: flex; align-items: center; gap: 7px; }
+#bloom-phase { accent-color: var(--mark); width: clamp(80px,13vw,200px); cursor: ew-resize; }
+:is(#macro,#school) button[aria-pressed=true], #macro-pollen { color: var(--mark); border-color: var(--mark); }
+@media (max-width: 1330px) { #macro.bloom small { display: none; } }
+@media (max-width: 790px) { #macro.bloom strong { display: none; } }
+@media (max-width: 580px) {
+    #macro.bloom .measure, #macro:has(#macro-pollen:not([hidden])) .measure { display: none; }
+    #bloom-controls:not([hidden]) { gap: 3px; }
+}
+@media (max-width: 450px) {
+    #macro.bloom:not([hidden]) { flex-wrap: wrap; justify-content: center; width: calc(100vw - 28px); }
+    #macro.bloom .measure { display: grid; }
+    #bloom-controls:not([hidden]) { order: -1; flex-wrap: wrap; justify-content: center; }
+}
+/* Beside the open panel the bar has 354 px less: drop the hints and the name sooner. */
+@media (max-width: 1480px) { :root:has(#panel:not(.shut)) #macro small { display: none; } }
+@media (max-width: 1640px) { :root:has(#panel:not(.shut)) #macro.bloom small { display: none; } }
+@media (max-width: 1140px) { :root:has(#panel:not(.shut)) #macro strong { display: none; } }
+@media (max-width: 720px) { #school small, #school strong { display: none; } }
+@media (max-width: 400px) {
+    #school:not([hidden]) { gap: 5px; padding: 5px; bottom: 40px; }
+    #school button { padding: 6px; }
+}

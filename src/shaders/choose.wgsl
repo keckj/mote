@@ -1,4 +1,4 @@
-//! uses field forest stones
+//! uses field forest stones roots
 // WHY: decides what ground exists and what is drawn, for every brick at once, with nothing asked of the
 // processor. In order: choose, control, retire, accept, orders; then the bricks are made; then commit.
 //
@@ -46,7 +46,7 @@ fn init(@builtin(global_invocation_id) id: vec3u) {
     if (i < FIELDS) { control.stacks[FAMILIES + i] = FIELDS - 1u - i; }
     if (i < CHUNKS) { control.stacks[FAMILIES + FIELDS + i] = CHUNKS - 1u - i; }
     if (i < ROOT_COUNT) {
-        nodes[i] = Node(roots_first(i), 0u, NONE, NONE, NONE, 0u, -10.0, 1.0, 0u, 0u);
+        nodes[i] = Node(roots_first(i), 0u, NONE, NONE, NONE, 0u, -10.0, 1.0, 0.0, 0u);
         lists[i].job = Job(FIELDS + i, NONE, 0u, 0u, roots_first(i), i);
     }
     if (i == 0u) {
@@ -144,6 +144,29 @@ fn in_the_open(rel: vec3f, reach: f32, top: f32) -> f32 {
     return mix(mix(1.0, 0.5, clamp(seconds * 4.0, 0.0, 1.0)), 0.12, clamp(seconds * 0.5 - 0.1, 0.0, 1.0));
 }
 
+// Upright stems and trees do not get shorter when the soil is seen
+// edge on. At their scales allow extra lead on projected cell size
+// for the split and its parent. Bound the work on a small screen.
+// As resolution rises the ordinary ground already asks for more.
+fn standing_detail(level: u32, h: f32) -> f32 {
+    if (F.terrain != 0u) { return 0.0; }
+    if (level >= OUTER_LEVEL - 2u && level < OUTER_LEVEL && F.woods > 0.0 && F.canopy > 0.0 &&
+        F.far_wood > 0.0 && F.high < 2.8 + 0.001 * outer_range()) {
+        return outer_range() * F.detail / (h * F.focal);
+    }
+    if (level >= CANOPY_LEVEL - 2u && level < CANOPY_LEVEL && F.woods > 0.0 && F.canopy > 0.0 &&
+        F.high < 2.8 + 0.001 * canopy_range()) {
+        return canopy_range() * F.detail / (h * F.focal);
+    }
+    if (level >= TREE_LEVEL - 2u && level < TREE_LEVEL && F.woods > 0.0 && F.high < 3.5) {
+        return wood_range() * F.detail / (h * F.focal);
+    }
+    if (level >= SEED_LEVEL - 2u && level < SEED_LEVEL && F.grass > 0.0) {
+        return min(1.7, MEADOW_RANGE * F.foliage_range * F.detail / (h * F.focal));
+    }
+    return 0.0;
+}
+
 @compute @workgroup_size(64)
 fn choose(@builtin(global_invocation_id) id: vec3u) {
     let e = id.x;
@@ -152,29 +175,48 @@ fn choose(@builtin(global_invocation_id) id: vec3u) {
     if ((n.state & BUILT) == 0u) { return; }
 
     let page = pages[e];
-    let now = too_large(n.at, n.level, vec3f(0.0), control.strain) * slope_allows(page, vec3f(0.0));
+    let here = too_large(n.at, n.level, vec3f(0.0), control.strain);
+    let now = here * slope_allows(page, vec3f(0.0));
     // The nearest of three places on the way there, so that passing by close is not missed.
     let half_way = 0.5 * F.soon;
-    let soon = max(too_large(n.at, n.level, F.soon, control.strain) * slope_allows(page, F.soon),
-        too_large(n.at, n.level, half_way, control.strain) * slope_allows(page, half_way));
+    let end = too_large(n.at, n.level, F.soon, control.strain);
+    let mid = too_large(n.at, n.level, half_way, control.strain);
+    let soon = max(end * slope_allows(page, F.soon), mid * slope_allows(page, half_way));
     let h = cell_size(n.level);
     let centre = from_eye(F, corner_of(n.at, n.level)) + 8.0 * h;
     let reach = 13.9 * h;
-    var need = max(now, soon) * AHEAD;
     // The same ball round its splats as show.wgsl asks about, or a brick at the edge of the picture would be wanted
     // by one and not by the other.
     var ball = vec4f(centre, reach);
     if (page.count > 0u) { ball = vec4f(from_eye(F, page.origin) + page.centre, max(page.reach, reach)); }
     let seen_now = in_sight(ball.xyz, ball.w, F.ahead);
-    let in_view = seen_now || in_sight(ball.xyz - F.soon, ball.w, F.soon_ahead);
+    let visible = seen_now || in_sight(ball.xyz - F.soon, ball.w, F.soon_ahead);
+    var need = max(now, soon) * AHEAD;
+    var standing = 0.0;
+    if (visible) {
+        let factor = standing_detail(n.level, h);
+        var projected = max(here, max(mid, end));
+        if (factor > 0.0 && n.level < TREE_LEVEL && F.tree_lead > 0.0) {
+            // A fast pass can cross the whole wood between the three
+            // ground samples. Measure the root patch at closest approach.
+            // A passing soil cell may blur away, a crown above it cannot.
+            let fraction = clamp(dot(centre,F.soon) / max(dot(F.soon,F.soon),0.01),0.0,1.0);
+            let off = abs(centre - F.soon*fraction) - 8.0*h;
+            let distance_ = max(length(max(off,vec3f(0.0))),0.15);
+            let size = h*F.focal / (distance_*F.detail*control.strain);
+            projected = max(projected, size*F.tree_lead);
+        }
+        standing = projected * factor;
+        need = max(need, standing);
+    }
     let bubble = clamp(F.deep * 6.0, 10.0, 25.0);
     let away_ball = length(ball.xyz);
     // A full store takes its room from ground out of view first: `keep` rises to `KEEP_MOST` for that, but never past
     // `KEEP_SEEN` for what is in view. Taken from both alike, the whole store filled, and then the ground on screen
     // grew coarser again, a second or two after it had come.
     // Close round the eye counts as in view: let go there, it came back coarse enough to leave holes at a runner's feet.
-    let keep = select(control.keep, min(control.keep, KEEP_SEEN), in_view || away_ball < 2.2 * bubble);
-    if (!in_view) {
+    let keep = select(control.keep, min(control.keep, KEEP_SEEN), visible || away_ball < 2.2 * bubble);
+    if (!visible) {
         need *= mix(1.0, OUT, smoothstep(bubble, 2.2 * bubble, away_ball));
     }
     // What was on screen a moment ago is not hidden, whatever the skyline says: that is an estimate, and caves and
@@ -193,6 +235,14 @@ fn choose(@builtin(global_invocation_id) id: vec3u) {
         } else {
             let b = bearing(centre);
             need *= in_the_open(centre, reach, b.slope + 0.62 * reach / b.away);       // half the height of the brick, and a little
+        }
+        // Braking lowers the skyline's viewpoint at once. The roots
+        // can be hidden while the tips remain visible. Keep their
+        // patch without giving hidden soil priority in a turn.
+        let level = n.level + 1u;
+        if (n.kids != NONE && standing >= 1.0 && (level == TREE_LEVEL || level == CANOPY_LEVEL || level == OUTER_LEVEL)
+            && in_view(F, ball.xyz, ball.w + TREE_REACH)) {
+            need = max(need, keep);
         }
     }
     let can_split = n.level < DEEPEST && (n.state >> 8u) != 0u;
@@ -225,7 +275,7 @@ fn choose(@builtin(global_invocation_id) id: vec3u) {
     if (n.kids == NONE && can_split && need > max(1.0, keep)) {
         // Worst first, but what is in view before what is not: served by need alone, the ground on screen waited
         // until the store was full of ground behind the eye, and rocks came in for seconds.
-        let bucket = min(63u, u32(log2(need) * 6.0) + select(0u, SEEN_FIRST, in_view));
+        let bucket = min(63u, u32(log2(need) * 6.0) + select(0u, SEEN_FIRST, visible));
         atomicAdd(&control.wish[bucket], 1u);
         wish = bucket + 1u;
     }
@@ -334,7 +384,7 @@ fn accept(@builtin(global_invocation_id) id: vec3u) {
         pages[kid].count = 0u;
         atomicStore(&sight[kid], atomicLoad(&sight[e]));
         let worth = ((n.state >> (8u + o)) & 1u) != 0u;
-        nodes[kid] = Node(at, n.level + 1u, e, NONE, NONE, select(BUILT, 0u, worth), F.time, 0.0, 0u, 0u);
+        nodes[kid] = Node(at, n.level + 1u, e, NONE, NONE, select(BUILT, 0u, worth), F.time, 0.0, length(F.speed), 0u);
         if (worth) {
             let i = atomicAdd(&control.kids, 1u);
             lists[i].job = Job(FIELDS + i, field, o, n.level + 1u, at, kid);

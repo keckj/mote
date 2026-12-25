@@ -53,6 +53,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if ((n.state & BUILT) == 0u) { return; }
     if (n.parent != NONE && (nodes[n.parent].state & OPEN) == 0u) { return; }
     let page = pages[index];
+    // Keep every brick that could reach in front of the leaf, including
+    // its sliding splats. The ground continues to refine behind it.
+    if (F.leaf_depth > 0.0) {
+        let centre = from_eye(F,page.origin) + page.size*0.5;
+        if (dot(centre,F.ahead) > F.leaf_depth + 1.25*page.size) { return; }
+    }
     if ((n.state & OPEN) != 0u) {
         // The hull hangs on the parents of what is drawn: coarse enough to be few, close enough to be useful.
         // Only for the eighths whose child is not open itself: an open child hangs its own, finer hull.

@@ -66,6 +66,8 @@ export class Upscaler {
     private groups: (GPUBindGroup | null)[] = [null, null];
     private shows: (GPUBindGroup | null)[] = [null, null];
     private picture: GPUTexture | null = null;
+    private banks!: GPUTextureView;
+    private ranges!: GPUTextureView;
     private frameUniform: GPUBuffer | null = null;
     private flip = 0;
     private frames = 0;
@@ -78,6 +80,12 @@ export class Upscaler {
         this.format = format;
         this.uniform = gpu.device.createBuffer({ label: 'upscale', size: this.record.layout.size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         this.sampler = gpu.device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
+    }
+
+    weather(banks: GPUTextureView, ranges: GPUTextureView): void {
+        this.banks = banks;
+        this.ranges = ranges;
+        this.groups = [null,null];
     }
 
     async load(): Promise<void> {
@@ -147,7 +155,7 @@ export class Upscaler {
 
         const i = this.flip;
         this.groups[i] ??= bind(this.gpu, this.program, frame, this.uniform, picture.createView(), this.histories[i ^ 1]!.createView(), this.sampler,
-            this.fars[i ^ 1]!, this.histories[i]!.createView(), this.fars[i]!);
+            this.fars[i ^ 1]!, this.histories[i]!.createView(), this.fars[i]!, this.banks, this.ranges);
         const compute = encoder.beginComputePass(pass);
         compute.setPipeline(this.program);
         compute.setBindGroup(0, this.groups[i]!);

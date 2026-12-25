@@ -59,11 +59,19 @@ export interface Gpu {
 }
 
 export async function openGpu(onError: (message: string) => void): Promise<Gpu> {
+    return acquire(onError,true);
+}
+
+// A new Chrome process on Linux can lose the adapter during start-up.
+// Ask once more for a fresh adapter. Missing features still fail at once.
+async function acquire(onError: (message: string) => void, retry: boolean): Promise<Gpu> {
+    if (!retry) await new Promise(done => setTimeout(done,500));
     if (!navigator.gpu) {
         throw new NoGpu('This browser has no WebGPU.');
     }
     // No wish for the fast card here: Chrome on Windows ignores it and says so in the console.
     const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter && retry) return acquire(onError,false);
     if (!adapter) throw new NoGpu('The browser did not offer a graphics card. Check that hardware acceleration is on in its settings.');
 
     // Read before the checks below, so a browser without `info` must still reach their plain message.
@@ -88,8 +96,11 @@ export async function openGpu(onError: (message: string) => void): Promise<Gpu> 
             ...Object.fromEntries(NEEDED.map(({ limit, least }) => [limit, least])),
         },
     }).catch((error: unknown) => {
-        throw new NoGpu(`The graphics card would not start for mote: ${error instanceof Error ? error.message : String(error)}`);
+        const message = error instanceof Error ? error.message : String(error);
+        if (retry && message.includes('external Instance reference no longer exists')) return null;
+        throw new NoGpu(`The graphics card would not start for mote: ${message}`);
     });
+    if (!device) return acquire(onError,false);
 
     const errors: string[] = [];
     const report = (message: string): void => {

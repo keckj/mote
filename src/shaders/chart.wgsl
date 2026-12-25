@@ -50,3 +50,9 @@ fn on_chart(c: Chart, rel: vec3f) -> vec3f {
 }
 // 0 is kept for "nothing there".
 fn pack_height(z: f32) -> u32 { return u32(clamp(z, 0.0001, 0.99999) * 4294967040.0); }
+
+// The intermediate sun charts draw a cliff face with a few texels across each bed. Fine charts can
+// follow the slope of each stone. A chart of whole mountains must leave their outlines alone.
+fn cliff_scale(texel: f32, half_width: f32) -> f32 {
+    return smoothstep(0.06, 0.22, texel) * (1.0 - smoothstep(512.0, 1024.0, half_width));
+}

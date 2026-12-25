@@ -1,0 +1,69 @@
+/* Keep each family on one line when there is room. Small windows scroll only the list. */
+#destinations {
+    color: var(--ink); background: rgb(9 15 24 / .96); border: 1px solid var(--line);
+    width: min(736px, 90vw); box-sizing: border-box; padding: 18px 22px;
+    max-height: 90dvh; border-radius: 20px; box-shadow: 0 16px 70px #0008;
+    font: 15px var(--sans);
+}
+#destinations[open] { display: flex; flex-direction: column; gap: 12px; }
+#destinations::backdrop { background: rgb(1 6 14 / .52); }
+#destinations header { display: flex; justify-content: space-between; align-items: center; }
+#destinations h2 { font-size: 23px; font-weight: 500; margin: 0; letter-spacing: -.03em; }
+#destinations button, #find-world {
+    font: inherit; color: inherit; background: transparent; padding: 6px 9px;
+    border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+}
+#destinations #leave-routes, #destinations footer { color: var(--quiet); font: 12px var(--mono); }
+#find-world { width: 100%; background: #19212c; border-color: var(--line); padding: 10px 12px; cursor: text; }
+#find-world:focus { outline: 1px solid #bedaf88c; }
+#destinations #solar-overview {
+    display: flex; flex: none; align-items: center; justify-content: space-between;
+    background: linear-gradient(112deg, #1d2b40 0%, #091221 62%, #101b2c);
+    border-color: var(--line); padding: 0 16px; height: 74px; overflow: hidden;
+    font-weight: 550; font-size: 17px; text-align: left; white-space: nowrap;
+}
+#solar-overview small {
+    display: block; font: 12px var(--mono); color: var(--quiet); margin-top: 3px;
+}
+#solar-overview svg { width: min(65%, 442px); min-width: 0; overflow: visible; pointer-events: none; }
+#solar-overview span:last-child { font-size: 22px; color: var(--mark); }
+#destinations #solar-overview:is([aria-current],:hover) { border-color: var(--mark); color: var(--mark); }
+#destinations footer span { color: var(--mark); padding: 0 4px; }
+#travel-list { overflow: auto; }
+#excursions section { border-top: 1px solid var(--line); padding: 8px 0; }
+#excursions section:not(:has(button:not([hidden]))) { display: none; }
+#excursions h3 { font: 12px var(--mono); color: var(--quiet); margin: 0 0 5px 8px; }
+#excursions button { font-size: 13px; }
+#routes div { display: flex; gap: 2px; padding: 3px 0; align-items: center; flex-wrap: wrap; }
+#routes div:not(:has(button:not([hidden]))) { display: none; }
+#routes div + div { border-top: 1px solid var(--line); }
+#routes button { color: var(--sky); font-size: 13px; }
+#routes button:first-child { color: var(--ink); font-size: 15px; min-width: 116px; text-align: left; }
+#routes button:first-child::before {
+    content: ''; display: inline-block; margin-right: 10px; height: 13px; width: 13px;
+    border-radius: 50%; background: radial-gradient(circle at 30% 25%, #fff8, transparent 46%, #020b19a6), var(--disc, #bead99);
+}
+#routes [data-host=sun] { --disc: #ffba43; }
+#routes [data-host=venus], #routes [data-host=saturn] { --disc: #f2d594; }
+#routes [data-host=earth] { --disc: #42a4db; }
+#routes [data-host=mars] { --disc: #de6d42; }
+#routes [data-host=jupiter] { --disc: #dbab82; }
+#routes [data-host=uranus] { --disc: #9de1eb; }
+#routes [data-host=neptune] { --disc: #5980f2; }
+#routes button.here { text-decoration: underline; text-underline-offset: 4px; }
+#destinations button[aria-current] { color: #141622; background: var(--mark); }
+#destinations button:hover { border-color: var(--mark); }
+@media (max-width: 620px) {
+    #destinations { padding: 14px; }
+    #destinations #solar-overview { height: 58px; font-size: 15px; padding: 0 10px; }
+    #solar-overview small { font-size: 10px; }
+    #solar-overview span:last-child { display: none; }
+    #routes button:first-child { width: 100%; }
+    #destinations footer { font-size: 10px; }
+}
+@media (max-height: 480px) {
+    #destinations[open] { gap: 6px; padding: 10px; }
+    #destinations #solar-overview { height: 44px; }
+    #solar-overview small { display: none; }
+    #solar-overview svg { max-width: 245px; }
+}

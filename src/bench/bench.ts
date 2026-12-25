@@ -8,16 +8,25 @@ import { DEFAULT_LOOK, Renderer } from '../gpu/frame.ts';
 import { bind, computeProgram } from '../gpu/programs.ts';
 import { PassTimer } from '../gpu/timing.ts';
 import { buildMarbles, marbleField } from '../scene/marbles.ts';
+import { axes, inMeadow, overPatch, visit, type Stop } from '../world/valley.ts';
+import { plus } from '../world/voyage.ts';
 import { Day } from '../world/day.ts';
 import { RADIUS, buildGround } from '../world/ground.ts';
 
 export interface Row { name: string; splats: number; cut: number; splat: number; shade: number }
 export interface RayRow { name: string; rays: number; ms: number }
-export interface GroundRow { name: string; splats: number; bricks: number; ms: Record<string, number> }
+/** A pass may never run during the sample, e.g. when no chart needs drawing. */
+type Times = Record<string, number | null>;
+export interface GroundRow { name: string; splats: number; bricks: number; ms: Times }
 /** A 4K screen, drawn whole or with fewer lines and the upscaler (step 7). `whole`: first pass to last, ms. */
-export interface UpscaleRow { name: string; drawn: string; bricks: number; splats: number; whole: number; ms: Record<string, number> }
+export interface UpscaleRow { name: string; drawn: string; bricks: number; splats: number; whole: number; ms: Times }
 export interface Report { card: string; size: string; rows: Row[]; ground: GroundRow[]; upscale: UpscaleRow[]; rays: RayRow[]; errors: string[] }
 
+// Compare the same 4K view with and without one layer, keeping the sun, wind and detail fixed.
+const search = new URLSearchParams(location.search);
+const fungi = search.has('mushrooms'), canopy = search.has('canopy');
+const clouds = search.has('clouds');
+const focused = fungi || canopy || clouds;
 const median = (values: number[]): number => values.sort((a, b) => a - b)[values.length >> 1] ?? NaN;
 
 /** `each`: before every frame. */
@@ -88,7 +97,7 @@ async function rays(gpu: Gpu): Promise<RayRow[]> {
 }
 
 /** Frames shown on a screen of `target`'s size, so that the upscaler runs as on the page. */
-async function shownFrames(gpu: Gpu, renderer: Renderer, camera: Camera, target: GPUTexture, count: number): Promise<{ whole: number; ms: Map<string, number> }> {
+async function shownFrames(gpu: Gpu, renderer: Renderer, camera: Camera, target: GPUTexture, count: number, step?: () => void): Promise<{ whole: number; ms: Map<string, number> }> {
     const times = new Map<string, number[]>();
     const wholes: number[] = [];
     renderer.timer.onFrame = (passes) => {
@@ -96,6 +105,8 @@ async function shownFrames(gpu: Gpu, renderer: Renderer, camera: Camera, target:
     };
     renderer.timer.onWhole = (ms) => { wholes.push(ms); };
     for (let i = 0; i < count; i++) {
+        step?.();
+        renderer.look.wind += 1 / 120;
         renderer.frame(camera.view(), target.createView());
         if (i % 4 === 3) await gpu.device.queue.onSubmittedWorkDone();
     }
@@ -148,7 +159,7 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<{ r
     high -= 10;
     const day = new Day([0.2, 0.6, -0.8], 15.5);
     renderer.look.sun = day.sun;
-    for (const [name, above, pitch] of views) {
+    for (const [name, above, pitch] of focused ? [] : views) {
         camera.look(far(high + above), [0, 0, 0]);
         renderer.deep = above;
         camera.pitch = pitch;
@@ -159,7 +170,7 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<{ r
             rows.push({
                 name: `${name}${dragged ? ', sun dragged' : ''}, ${(100 * scene.stats.full).toFixed(0)} % full`, splats: renderer.drawn.splats, bricks: renderer.drawn.pages,
                 ms: {
-                    ...Object.fromEntries(['choose', 'charts', 'air', 'cut', 'hull', 'splat', 'wide', 'shade', 'filter'].map((k) => [k, t.get(k) ?? NaN])),
+                    ...Object.fromEntries(['choose', 'charts', 'air', 'clouds', 'cut', 'hull', 'splat', 'wide', 'shade', 'filter'].map((k) => [k, t.get(k) ?? null])),
                     'most to make': Math.max(...making),
                 },
             });
@@ -172,24 +183,84 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<{ r
     // those drawn (`shownDetail`).
     const upscale: UpscaleRow[] = [];
     const screen = gpu.device.createTexture({ size: [3840, 2160], format: navigator.gpu.getPreferredCanvasFormat(), usage: GPUTextureUsage.RENDER_ATTACHMENT });
-    const ways: [string, number, number][] = [['every pixel', 2160, 1], ['1440 lines, ground for the pixels shown', 1440, 1], ['1440 lines, ground for the pixels drawn', 1440, 0]];
-    for (const [name, above, pitch] of [['standing at the start', 1.7, -0.05], ['60 m up', 60, -0.5]] as const) {
-        for (const [how, lines, shownDetail] of ways) {
+    const ways: [how: string, lines: number, detail: number, hide?: boolean][] = clouds ? [
+        ['every pixel', 2160, 1], ['1440 lines', 1440, 1],
+    ] : focused ? [
+        ['every pixel', 2160, 1], [canopy ? 'canopy off' : 'fungi off', 2160, 1, true], ['1440 lines', 1440, 1],
+    ] : [
+        ['every pixel', 2160, 1], ['1440 lines, ground for the pixels shown', 1440, 1], ['1440 lines, ground for the pixels drawn', 1440, 0],
+    ];
+    // Keep the old views for comparison. The close views use the same eye and aim as the keys.
+    const scenes: [string, number, number | null, Stop?, boolean?][] = clouds ? [
+        ['cloud horizon', 5300, 0, 'lake'],
+    ] : canopy ? [
+        ['pine wood', 12, 0, 'grove'], ['over the wood', 550, 0], ['high over the wood', 1200, 0], ['above the valley', 2300, 0],
+    ] : fungi ? [
+        ['mushrooms', 1, 0, 'mushrooms'], ['bark', 1, 0, 'bark'], ['glide', 1, 0, 'mushrooms', true],
+    ] : [
+        ['standing at the start', 1.7, -0.05], ['60 m up', 60, -0.5], ['night flight', 1.7, null],
+        ['night lake', 6, null, 'lake'], ['brook', 1.7, 0, 'river'], ['waterfall', 135, 0, 'falls'],
+        ['pine wood', 12, 0, 'grove'], ['snowstorm', 48, 0, 'snow'], ['night lake 262k', 6, null, 'lake'],
+    ];
+    for (const [name, above, pitch, stop, glide] of scenes) {
+        const night = pitch === null;
+        if (name === 'night lake 262k') await renderer.shoal(true);
+        day.set(night ? 20.4 : 15.5);
+        renderer.look.sun = day.sun;
+        for (const [how, lines, shownDetail, hide] of ways) {
+            document.querySelector('h1')!.textContent = `mote.gs · ${name}, ${how}`;
             renderer.resize(Math.round(lines * 16 / 9), lines, 3840, 2160);
             renderer.look.shownDetail = shownDetail;
-            camera.look(far(high + above), [0, 0, 0]);
+            renderer.look.mushrooms = fungi && hide ? 0 : DEFAULT_LOOK.mushrooms;
+            renderer.look.canopy = canopy && hide ? 0 : DEFAULT_LOOK.canopy;
+            const eye = far(high + above);
+            camera.look(eye, night ? [eye[0] + 30, eye[1] + 14, eye[2] + 20] : [0, 0, 0]);
             renderer.deep = above;
-            camera.pitch = pitch;
+            if (stop) visit(camera, stop);
+            else if (canopy) {
+                const patch = inMeadow([-84,4,138]);
+                camera.look(plus(plus(patch, axes.up, above), axes.ahead, -0.4*above), patch);
+            } else if (pitch !== null) camera.pitch = pitch;
+            if (clouds) {
+                camera.aim(far(RADIUS+above),camera.heading);
+                camera.pitch = 0;
+                renderer.look.clouds = .55;
+            }
+            if (glide) overPatch(camera);
+            renderer.look.wind = 0;
+            renderer.callFlock(camera, night ? 5 : 0);
             await settle();
             await shownFrames(gpu, renderer, camera, screen, 30);
-            const t = await shownFrames(gpu, renderer, camera, screen, 80);
+            // Fly straight through the patch from the same starting point at the same speed.
+            if (glide) camera.held.add('KeyW');
+            const t = await shownFrames(gpu, renderer, camera, screen, glide ? 180 : 80, glide || clouds ? () => {
+                if (clouds) {
+                    // Repeat the same straight flight at either resolution.
+                    const ahead = camera.view().ahead;
+                    camera.eye = plus(camera.eye,ahead,180);
+                    for (let k=0; k<3; k++) camera.motion[k] = ahead[k]!*180*120;
+                } else camera.step(1 / 120);
+                renderer.moving = true;
+                renderer.speed = [...camera.motion];
+                renderer.soon = { eye: camera.eye.map((v, k) => v + 0.35 * camera.motion[k]!) as Vec3, ahead: camera.view().ahead };
+            } : undefined);
+            if (glide || clouds) {
+                camera.held.delete('KeyW');
+                renderer.speed = [0, 0, 0];
+                renderer.soon = null;
+                renderer.moving = false;
+            }
             upscale.push({
                 name: `${name}, ${how}`, drawn: `${renderer.width} x ${renderer.height}`, bricks: renderer.drawn.pages, splats: renderer.drawn.splats, whole: t.whole,
-                ms: Object.fromEntries(['choose', 'build', 'charts', 'splat', 'wide', 'shade', 'filter', 'upscale', 'present'].map((k) => [k, t.ms.get(k) ?? NaN])),
+                ms: Object.fromEntries(['choose', 'build', 'charts', 'clouds', 'splat', 'wide', 'shade', 'filter', 'upscale', 'wood', 'swarm', 'meadow', 'life', 'present'].map((k) => [k, t.ms.get(k) ?? null])),
             });
         }
     }
     screen.destroy();
+    day.set(15.5);
+    renderer.look.sun = day.sun;
+    renderer.flock = null;
+    renderer.look.wind = 0;
     renderer.look.shownDetail = DEFAULT_LOOK.shownDetail;
     renderer.resize(2560, 1440);
     camera.round = false;
@@ -205,7 +276,7 @@ async function run(): Promise<Report> {
     renderer.resize(2560, 1440);
     const camera = new Camera();
     const rows: Row[] = [];
-    for (const millions of [5.25, 10.5, 21]) {
+    for (const millions of focused ? [] : [5.25, 10.5, 21]) {
         const scene = await buildMarbles(gpu, marbleField(millions * 1e6));
         await renderer.setScene(scene);
         const out = scene.extent;
@@ -237,7 +308,8 @@ async function run(): Promise<Report> {
         scene.destroy();
     }
     const { rows: groundRows, upscale } = await ground(gpu, renderer, camera);
-    return { card: gpu.card, size: `${renderer.width} x ${renderer.height}`, rows, ground: groundRows, upscale, rays: await rays(gpu), errors: gpu.errors };
+    return { card: gpu.card, size: focused ? '3840 x 2160' : `${renderer.width} x ${renderer.height}`,
+        rows, ground: groundRows, upscale, rays: focused ? [] : await rays(gpu), errors: gpu.errors };
 }
 
 run().then((report) => {

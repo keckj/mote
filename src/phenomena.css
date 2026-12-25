@@ -1,0 +1,18 @@
+/* One narrow transport strip leaves room for the horizon. */
+[data-solar] #phenomena, [data-clean] :is(#phenomena,#panel,#rate,#pilot) { display:none }
+#phenomena {
+    position:fixed; bottom:clamp(10px,2vh,28px); left:50%; transform:translateX(-50%);
+    display:flex; flex-wrap:wrap; width:min(605px,calc(100vw - 28px)); box-sizing:border-box;
+    align-items:center; gap:7px; padding:10px 12px; color:var(--ink);
+    box-shadow:0 6px 26px #0005; background:rgb(7 13 22 / .93);
+    border:1px solid var(--line); border-radius:17px; font:12px var(--mono);
+}
+#phenomena :is(select,button) {
+    background:#1d2735; color:inherit; border:1px solid transparent;
+    border-radius:9px; font:inherit; padding:6px 9px; cursor:pointer;
+}
+#phenomena select { flex:1; min-width:155px }
+#phenomena button:hover { border-color:#8eddd5 }
+#phenomena #event-play { min-width:70px; color:#111e25; background:#abeee3 }
+#phenomena #event-close { background:transparent; font-size:17px; line-height:1 }
+#moment { width:100%; margin:0; accent-color:#b7eee8; cursor:ew-resize }

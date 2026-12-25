@@ -43,7 +43,127 @@ struct Frame {
     sky_charts : u32,   // 0: so far away that the skyline does not matter
     bounce  : f32,      // light thrown back by the ground, times what is true
     shift   : vec2f,    // the picture is moved by under a pixel each frame, for the upscaler: pixels
+    flight  : vec3f,    // centre of the murmuration, as seen from the eye
+    flight_time : f32,
+    flight_up : vec3f,
+    flight_right : vec3f,
+    wind    : f32,      // seconds of motion in the air, independent of the age of a brick
+    clouds  : f32,      // 0 for a clear sky
+    stars   : f32,
+    terrain : u32,      // 0 at home, otherwise the body number on the solar chart
+    body_radius : f32,
+    moon    : vec3f,    // direction to the other body, the home world when on the moon
+    moonlight : f32,
+    moon_radius : f32,  // angular radius, radians
+    grass   : f32,
+    butterflies : f32,
+    ducks : u32,
+    biomes : f32,
+    terra : vec4f,      // date, eye above the reference sphere in metres, stream strength, plant cover
+    paths : vec4f,       // angles of the fox, stag, hare and near kite
+    family : vec4f,      // centre in the valley, radius and angle of the bear's walk
+    pack : vec4f,        // centre of the clearing and angle of the leading wolf
+    bears   : u32,
+    wolves  : f32,       // seconds into the circuit, negative when hidden
+    flies   : f32,
+    fur     : f32,      // strength of the close coat on mammals
+    valley : vec3f,     // the home meadow and the cliff, relative to the eye
+    mirror : f32,       // level of the nearest lake, signed distance above the eye
+    bank_x : vec3f,
+    reflection : f32,   // fades out as the nearest lake recedes
+    bank_up : vec3f,
+    woods : f32,
+    bank_z : vec3f,
+    alpine : f32,
+    cliff : vec3f,
+    snow : f32,
+    cascade : f32,
+    flowers : f32,
+    softness : f32,    // standard deviation of the light filter in screen pixels
+    mushrooms : f32,
+    earthlight : f32,
+    dune_shift : f32,  // accumulated wind at the last entry into the Mars field
+    scar : vec3i,      // centre of a fresh lunar impact, in whole steps
+    craters : f32,
+    crater_contrast : f32, // deposits and distant wall lighting
+    lakes : u32,
+    cliff_x : vec3f,
+    ocean : f32,       // sea level on the distant home world
+    cliff_up : vec3f,
+    eruptions : f32,
+    cliff_z : vec3f,
+    cloud_detail : f32,    // samples per doubling of distance, relative to the default
+    previous_eye : vec3f,  // start of this frame's sweep
+    elapsed : f32,         // seconds of wind, negative after a jump
+    wake : f32,
+    glassy : f32,      // metres of lake in a row of pixels beyond which its waves flatten
+    ring_height : f32,
+    ice : f32,
+    hexagon : f32,
+    ice_phase : f32,   // longitude of the vents feeding the outer ring
+    ring_eye : vec4f,
+    ant : vec4f,        // leaf relative to the eye, and the insect's bearing
+    beetle : vec4f,
+    ladybird : vec4f,
+    firefly : vec4f,
+    body_mm : vec4f,
+    trail_mm : vec4f,
+    leaf_profile : vec4f, // half spans, width factor and taper of the meadow leaves
+    signal : f32,      // light from the last abdominal segments of the firefly
+    chitin : f32,      // relief of the cuticle
+    leaf_depth : f32,  // far corner of an opaque leaf covering the whole frame, or zero
+    morph : f32,       // from open flower to hovering dragonfly
+    pollen : vec4f,    // centre relative to the eye and brightness
+    pollen_time : f32, // wing beats and pulses, including half speed
+    grains : f32,      // fractional count during a change of detail
+    fish_detail : f32, // overlapping scales and fin rays on the school
+    school : vec4f,    // metres from the eye to the shoal, fraction apart
+    current : vec4f,   // shoal velocity in the lake and rate of separation
+    basin : u32,       // disc over the eye, including the mountain pool
+    bird_detail : f32, // distance multiplier for the plumage of migrating geese
+    caustics : f32,    // light focused by ripples on submerged surfaces
+    clarity : f32,     // sight distance under water, relative to the clear lake
+    waterline : f32,   // signed height of this surface above the eye
+    immersion : f32,   // how much of the eye is under water
+    spread : f32,      // metres between the rays down under the feet
+    foot0 : vec4f,
+    foot1 : vec4f,
+    foot2 : vec4f,
+    foot3 : vec4f,
+    foot4 : vec4f,
+    foot5 : vec4f,
+    foot6 : vec4f,
+    shown   : vec2f,    // extent in pixels of the final picture
     chunks  : u32,      // the scene's chunks of 64 splats: where the second part of a shared store begins
+    foliage_range : f32, // fraction of the full distance at which plants fade
+    tree_lead : f32,     // lead and contrast of the wood on approach
+    tree_range : f32,    // furthest crowns in metres
+    canopy : f32,        // contrast of the distant wood
+    far_wood : f32,      // coverage once a stand of trees fits into a few pixels
+    outer_wood : f32,    // reach of the last tall pines, in canopy ranges
+    other_sun : vec3f,  // daylight at the Moon from Earth, or Earth from the Moon
+    other_spin : f32,
+    sky_axis : vec3f,   // one bearing for the stars across a change of origin
+    spin : f32,         // the last rotation shown on the map
+    disc_sun : vec3f,   // the Sun as seen from the eye
+    orbital : f32,      // share of the distant globe in the local picture
+    cloud_cover : f32,  // Earth's cloud cover when seen from another world
+    dark : f32,         // share of light kept at night after the eye adapts
+    pale : f32,         // share of coat colour lost at night
+    cap_detail : f32,   // ridges, scales and pores on fungi
+    faces : f32,        // facial markings and detail in the eyes
+    surface_detail : f32, // fractured rock, grains, cloud tops and solar cells
+    atmosphere : f32,     // upper cloud, haze and solar plumes during descent
+    grit : f32,           // centimetre relief in the stored field on bare worlds
+}
+
+// Read longitude in the frame of the rock. The polar caps and the
+// Martian height survey use Y as north. Moving the Sun only changes
+// the light, never the positions of the craters or the ice.
+fn surface_frame(spin: f32) -> mat3x3f {
+    let c = cos(spin);
+    let s = sin(spin);
+    return mat3x3f(vec3f(c,0,s), vec3f(0,1,0), vec3f(-s,0,c));
 }
 
 // Where the view's axis meets the picture, in pixels from its corner: the middle, moved by this frame's shift
@@ -58,6 +178,7 @@ const MAGENTA_SKY      = 8u;    // a sky that cannot be mistaken for ground, to 
 const NO_CLOSING       = 16u;   // leave gaps open
 const NO_FILTER        = 32u;   // each pixel takes its own splat's colour, unblended
 const NO_SLIDING       = 64u;   // detail switches at once, as before step 3
+const MAGNIFYING       = 128u;  // the macro lens enlarges every nearby splat
 const PLAIN_LIGHT      = 256u;  // a sun that nothing hides, and no air: light.wgsl
 const NO_SHADOWS       = 512u;
 

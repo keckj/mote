@@ -14,6 +14,7 @@ export interface Tools {
     check(name: string, run: () => Promise<string>): Promise<void>;
     must(ok: boolean, otherwise: string): void;
     read(buffer: GPUBuffer, bytes?: number): Promise<ArrayBuffer>;
+    picture(texture: GPUTexture): Promise<{ width: number; height: number; light: Float32Array }>;
     settle(): Promise<void>;
     stand(place: Vec3, above: number, side: number, pitch: number): Promise<void>;
     idle(): Promise<unknown>;

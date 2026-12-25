@@ -1,0 +1,33 @@
+[Script Info]
+; WHY: keep the French titles separate from both the camera and the optional spoken text.
+Title: mote.gs · Le premier lac
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Line,Lato,74,&H00FCFCF7,&H000000FF,&H950F0806,&H600F0806,-1,0,0,0,100,100,0,0,1,1,4,5,0,0,0,1
+Style: Flag,IBM Plex Mono,43,&H00F8FBF7,&H000000FF,&H39171009,&H00000000,0,0,0,0,100,100,2,0,3,14,0,7,126,126,99,1
+Style: Small,Lato,46,&H00F8EBDA,&H000000FF,&H700D0906,&H600F0806,0,0,0,0,100,100,1,0,1,0,1,5,0,0,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.25,0:00:02.86,Line,,0,0,0,,{\pos(960,586)\fad(330,260)\blur1}Retenez la falaise, à droite.
+Dialogue: 1,0:00:03.18,0:00:07.66,Flag,,0,0,0,,{\fad(330,300)}{\c&HFFF0AC&}mote.gs{\c}   /   WEBGPU
+Dialogue: 1,0:00:07.80,0:00:11.54,Flag,,0,0,0,,{\fad(270,300)}SPLATS GAUSSIENS
+Dialogue: 1,0:00:11.92,0:00:14.81,Flag,,0,0,0,,{\an9\fad(200,280)}AVANT  /  21 DÉC.
+Dialogue: 1,0:00:13.33,0:00:17.64,Flag,,0,0,0,,{\fad(220,300)\c&HFFF0AC&}APRÈS  /  23 DÉC.
+Dialogue: 1,0:00:18.00,0:00:19.50,Flag,,0,0,0,,{\an9\fad(90,180)}AVANT
+Dialogue: 1,0:00:18.65,0:00:20.89,Flag,,0,0,0,,{\fad(140,200)\c&HFFF0AC&}APRÈS
+Dialogue: 1,0:00:21.00,0:00:22.50,Flag,,0,0,0,,{\an9\fad(90,180)}AVANT
+Dialogue: 1,0:00:21.65,0:00:23.89,Flag,,0,0,0,,{\fad(140,200)\c&HFFF0AC&}APRÈS
+Dialogue: 1,0:00:27.75,0:00:30.36,Flag,,0,0,0,,{\fad(210,240)}MACRO   /   7 mm
+Dialogue: 1,0:00:34.21,0:00:37.85,Flag,,0,0,0,,{\fad(260,240)}262 144 ÉTOURNEAUX
+Dialogue: 1,0:00:38.26,0:00:41.74,Flag,,0,0,0,,{\fad(260,260)}SATURNE   /   LES ANNEAUX
+Dialogue: 1,0:00:42.32,0:00:47.61,Flag,,0,0,0,,{\fad(460,380)}{\c&H94C1FE&}MARS{\c}   /   TERRAFORMATION
+Dialogue: 1,0:00:54.44,0:00:57.46,Line,,0,0,0,,{\pos(960,586)\fad(370,300)\blur1}Le premier lac, c’était déjà Mars.
+Dialogue: 0,0:00:57.31,0:00:59.96,Line,,0,0,0,,{\an7\pos(0,0)\bord0\shad0\1c&H120A06&\1a&H24&\fad(410,370)\p1}m 0 0 l 1920 0 1920 1080 0 1080
+Dialogue: 1,0:00:57.48,0:00:59.78,Small,,0,0,0,,{\pos(960,701)\fad(300,290)}31 astres à explorer   ·   Moteur original de 3merillon

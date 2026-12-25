@@ -1,4 +1,4 @@
-//! uses field forest stones
+//! uses field forest stones creek bowls regolith torrent regions landforms
 // WHY: makes a brick's field from its parent's. Cubic B-spline refinement is exact: without the detail
 // the child holds the very same surface, which is why no seam or step can open between two levels.
 
@@ -7,6 +7,7 @@ override LIST_BASE : u32 = 0u;
 @group(0) @binding(0) var<storage, read> lists : array<List>;          // each with its job
 @group(0) @binding(1) var<storage, read_write> field : array<u32>;      // halves, two to a word
 @group(0) @binding(2) var<uniform> F : Frame;
+@group(0) @binding(3) var<storage, read> streams : array<Reach>;
 
 // Mountains, and how rocky it is, at the corners of the brick. Where the brick is small beside their waves that
 // is enough for all points between: asking at each of them took twice as long as all the rest.
@@ -95,7 +96,7 @@ fn weight(index: u32, list: u32, job: Job) -> f32 {
         let c = vec2f(ROOT_CELL, 0.0);
         let around = base_height(g + c.xyy) + base_height(g - c.xyy) + base_height(g + c.yxy) + base_height(g - c.yxy)
             + base_height(g + c.yyx) + base_height(g - c.yyx);
-        value = (2.0 * base_height(g) - around / 6.0) / ROOT_CELL;
+        value = (2.0 * base_height(g) - around / 6.0 + (RADIUS - F.body_radius)) / ROOT_CELL;
     } else {
         // Even lattice points (`u` odd) sit on a parent's point: 1 6 1 over 8. Odd ones (`u` even) between two: 1 1 over 2.
         let kz = uz >> 1u;
@@ -105,44 +106,56 @@ fn weight(index: u32, list: u32, job: Job) -> f32 {
         } else {
             sum = 0.125 * (sub_y(ux, uy, kz) + sub_y(ux, uy, kz + 2u)) + 0.75 * sub_y(ux, uy, kz + 1u);
         }
-        let f = vec3f(i) / 16.0;
-        var land = vec2f(0.0);
-        var high = 0.0;
-        if (job.level >= RELIEF_SMOOTH) {
-            land = mix(mix(mix(corners[0], corners[1], f.x), mix(corners[2], corners[3], f.x), f.y),
-                mix(mix(corners[4], corners[5], f.x), mix(corners[6], corners[7], f.x), f.y), f.z);
-        }
-        if (job.level < ROCK_SMOOTH) {      // a cell is a whole number of steps here
-            let spot = Spot(corner_of(job.at, job.level) + i * (1 << (ROOT_BITS - 4u - job.level)), vec3f(0.0));
-            if (job.level < RELIEF_SMOOTH) { land.x = relief_at(spot); }
-            if (job.level >= 14u) { land.y = rockiness(spot, land.x); } else { high = altitude(spot) - sum * 2.0 * cell_size(job.level); }
-        }
-        // Far from the surface no detail will ever matter.
-        let near_ = abs(sum) < 4.0 || job.level < 14u;
-        value = sum * 2.0;
-        if (near_) { value += detail(job.level, job.at, i, steepness(job.level, land.x, land.y, high)); }     // the child's cells are half as long
-        let k = ledge_level(job.level);
-        if (k >= 0 && near_) {
-            let kind = mix(mix(mix(kinds[0], kinds[1], f.x), mix(kinds[2], kinds[3], f.x), f.y),
-                mix(mix(kinds[4], kinds[5], f.x), mix(kinds[6], kinds[7], f.x), f.y), f.z);
-            // Stones came from elsewhere: the beds of the hill do not go on in them. Those the ground has swallowed are
-            // ground by now, so they must be asked for.
-            var apart = 1.0;
-            for (var j = 0u; j < lists[list].near + lists[list].far; j++) {
-                let s = lists[list].stones[select(ROOM_ - 1u - (j - lists[list].near), j, j < lists[list].near)];
-                if (s.size + SWALLOWED >= job.level) { continue; }
-                let off = vec3f(i) - s.at;
-                let most = s.bound + 4.0;
-                if (dot(off, off) < most * most) { apart = min(apart, smoothstep(1.0, 3.5, stone_at(s, vec3f(i)).w)); }
+        if (F.terrain != 0u) {
+            value = sum * 2.0;
+            if (abs(sum) < 4.0) {
+                value += bare_detail(job.level, job.at, i);
             }
-            if (kind.x * apart > 0.0) {
-                let spot = Spot(corner_of(job.at, job.level), vec3f(i) * cell_size(job.level));
-                let bent = kind.w + folds(spot, 0u, FOLD_BITS - job.level);
-                // Wind and water work on steep rock in the mountains. Under moss the beds lie as they were.
-                value -= ledge(spot, altitude(spot) - value * cell_size(job.level), bent, kind.xyz, u32(k)) * mix(0.15, 1.0, land.x) * apart;
+        } else {
+            let f = vec3f(i) / 16.0;
+            var land = vec2f(0.0);
+            var high = 0.0;
+            if (job.level >= RELIEF_SMOOTH) {
+                land = mix(mix(mix(corners[0], corners[1], f.x), mix(corners[2], corners[3], f.x), f.y),
+                    mix(mix(corners[4], corners[5], f.x), mix(corners[6], corners[7], f.x), f.y), f.z);
+            }
+            if (job.level < ROCK_SMOOTH) {      // a cell is a whole number of steps here
+                let spot = Spot(corner_of(job.at, job.level) + i * (1 << (ROOT_BITS - 4u - job.level)), vec3f(0.0));
+                if (job.level < RELIEF_SMOOTH) { land.x = relief_at(spot); }
+                if (job.level >= 14u) { land.y = rockiness(spot, land.x); } else { high = altitude(spot) - sum * 2.0 * cell_size(job.level); }
+            }
+            // Far from the surface no detail will ever matter.
+            let near_ = abs(sum) < 4.0 || job.level < 14u;
+            value = sum * 2.0;
+            if (near_) { value += detail(job.level, job.at, i, steepness(job.level, land.x, land.y, high)); }     // the child's cells are half as long
+            let k = ledge_level(job.level);
+            if (k >= 0 && near_) {
+                let kind = mix(mix(mix(kinds[0], kinds[1], f.x), mix(kinds[2], kinds[3], f.x), f.y),
+                    mix(mix(kinds[4], kinds[5], f.x), mix(kinds[6], kinds[7], f.x), f.y), f.z);
+                // Stones came from elsewhere: the beds of the hill do not go on in them. Those the ground has swallowed are
+                // ground by now, so they must be asked for.
+                var apart = 1.0;
+                for (var j = 0u; j < lists[list].near + lists[list].far; j++) {
+                    let s = lists[list].stones[select(ROOM_ - 1u - (j - lists[list].near), j, j < lists[list].near)];
+                    if (s.size + SWALLOWED >= job.level) { continue; }
+                    let off = vec3f(i) - s.at;
+                    let most = s.bound + 4.0;
+                    if (dot(off, off) < most * most) { apart = min(apart, smoothstep(1.0, 3.5, stone_at(s, vec3f(i)).w)); }
+                }
+                if (kind.x * apart > 0.0) {
+                    let spot = Spot(corner_of(job.at, job.level), vec3f(i) * cell_size(job.level));
+                    let bent = kind.w + folds(spot, 0u, FOLD_BITS - job.level);
+                    // Wind and water work on steep rock in the mountains. Under moss the beds lie as they were.
+                    value -= ledge(spot, altitude(spot) - value * cell_size(job.level), bent, kind.xyz, u32(k)) * mix(0.15, 1.0, land.x) * apart;
+                }
+            }
+            if (job.level == LIFTED) { value -= lift(land.x) / cell_size(LIFTED); }
+            if (job.level == 18u || job.level == 19u) {
+                let at = corner_of(job.at, job.level) + i * (1 << (ROOT_BITS - 4u - job.level));
+                value = channel_bed(at, value, cell_size(job.level));
+                value = snowmelt(at, value, cell_size(job.level));
             }
         }
-        if (job.level == LIFTED) { value -= lift(land.x) / cell_size(LIFTED); }
         // The stones that have grown large enough become ground.
         for (var k = 0u; k < lists[list].near; k++) {
             let s = lists[list].stones[k];
@@ -150,4 +163,42 @@ fn weight(index: u32, list: u32, job: Job) -> f32 {
         }
     }
     return clamp(value, -60.0, 60.0);
+}
+
+const MEADOW_ORIGIN = vec3i(319927619, 959782858, -1279710478);
+const MEADOW_X = vec3f(-0.5886580802, 0.7104494071, 0.3856725353);
+const MEADOW_U = vec3f(0.1961161351, 0.5883484054, -0.7844645406);
+const MEADOW_Z = vec3f(0.7842321889, 0.3861447834, 0.4856666348);
+
+// Shape the field only within a few metres of its surface. A deeper cave keeps its own roof.
+fn channel_bed(at: vec3i, value: f32, cell: f32) -> f32 {
+    let v = vec3f(at - MEADOW_ORIGIN) * STEP;
+    if (any(abs(v) > vec3f(245.0)) || abs(value * cell) >= 4.0) { return value; }
+    let here = vec3f(dot(v, MEADOW_X), dot(v, MEADOW_U), dot(v, MEADOW_Z));
+    if (here.x < 0.0 || here.x > 128.0 || here.z < -162.0 || here.z > 76.0) { return value; }
+    var nearest = 10.0;
+    var level = 0.0;
+    var width = 0.0;
+    for (var k = 1u; k < STATIONS; k++) {
+        let a = BROOK[k - 1u];
+        let b = BROOK[k];
+        if (here.z > a.z + 9.0 || here.z < b.z - 9.0) { continue; }
+        let line = b.xz - a.xz;
+        let t = clamp(dot(here.xz - a.xz, line) / dot(line, line), 0.0, 1.0);
+        let point = mix(a, b, t);
+        let d = length(here.xz - point.xz);
+        if (d < nearest) {
+            nearest = d;
+            level = point.y;
+            width = point.w;
+        }
+    }
+    if (width <= 0.0) { return value; }
+    let grain = noise_in(Spot(at, vec3f(0)), 10u, 872u);
+    let r = nearest / width + 0.28 * grain;
+    let bank = -0.51 + 1.04 * smoothstep(0.11, 0.91, r) + 0.31 * grain;
+    let wanted = here.y - level - bank;
+    let weight = (1.0 - smoothstep(1.05, 2.1, r)) * (1.0 - smoothstep(1.7, 4.0, abs(value * cell)))
+        * smoothstep(-155.0, -143.0, here.z) * (1.0 - smoothstep(64.0, 70.0, here.z));
+    return mix(value, wanted / cell, weight * 0.86);
 }

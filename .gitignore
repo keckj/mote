@@ -2,3 +2,8 @@ node_modules/
 dist/
 scratch/
 *.log
+
+# Not for publishing. The films read the music if it is there.
+assets/media/le-premier-lac.m4a
+assets/media/butterfly.jpg
+assets/media/whale.jpg
