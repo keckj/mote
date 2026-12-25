@@ -66,7 +66,7 @@ Each tuft of fur is a stretched splat rooted in a moving part of the animal. Pre
     <td width="50%"><a href="http://localhost:5200/?wolves&still"><img src="assets/media/tour/wolves.jpg" alt="Five wolves crossing a clearing full of flowers"></a><br><sub><b>The pack.</b> Five wolves on a circuit of 36 seconds</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="http://localhost:5200/?pond"><img src="assets/media/tour/pond.jpg" alt="A yellow duckling on the lake, drawing a wake"></a><br><sub><b>The ducklings.</b> Six wakes across the bay</sub></td>
+    <td width="50%"><a href="http://localhost:5200/?pond"><img src="assets/media/tour/pond.jpg" alt="A brown duck leading five yellow ducklings over a clear blue lake, each drawing a wake"></a><br><sub><b>The ducklings.</b> Five behind their mother, six wakes across the bay</sub></td>
     <td width="50%"><a href="http://localhost:5200/?deer"><img src="assets/media/tour/deer.jpg" alt="A stag and two fawns between boulders"></a><br><sub><b>The deer.</b> A stag and two fawns</sub></td>
   </tr>
 </table>
@@ -93,6 +93,13 @@ ruler in micrometres in the corner.
 
 Press **=** for the Sun, eight planets and 22 moons. Pick one, press **Fly there** and take over at any point. You can walk on
 every rocky world and fly above the Sun and the giants.
+
+<a href="http://localhost:5200/?solar"><img src="assets/media/tour/map.jpg" alt="The map of the solar system: the Sun, eight planets on their orbits and the asteroid belt, with a row of buttons to choose a world"></a>
+
+**Tab** is the quick way round. It lists every world and moon, the animals, the regions and the phenomena. Click one
+to go there. Over the map, a click on a world turns the map to it first.
+
+<a href="http://localhost:5200/?solar"><img src="assets/media/tour/destinations.jpg" alt="The list of destinations over the map: planets with their moons, wildlife, regions and phenomena"></a>
 
 <table>
   <tr>

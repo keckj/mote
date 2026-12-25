@@ -6,8 +6,9 @@ unless a line says otherwise.
 ## 2026-12-25 · The README opens with a tour
 
 * The pictures of the first engine are off the README. In their place are
-  33 of the game as it is now, in `assets/media/tour/`: 30 taken from the
-  canvas at 2560 x 1440 with no controls over them, and three cut from the
+  35 of the game as it is now, in `assets/media/tour/`: 30 taken from the
+  canvas at 2560 x 1440 with no controls over them, two of the map with
+  its controls, and three cut from the
   last film (the loop at the top, dusk and the eye of the chafer).
 * A click on a picture opens that place on the local server.
 * The long lists of addresses, levers and checks fold away. Their text is
