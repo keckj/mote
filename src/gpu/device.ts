@@ -40,6 +40,15 @@ export function builtInHint(vendor: string, windows: boolean): string {
     return ` If this computer also has a faster graphics card, as many laptops do, the browser may be using the built-in one.${how}`;
 }
 
+/**
+ * Chromium on Linux leaves Vulkan off for some cards, and WebGPU has nothing to run on without it. Both settings are
+ * needed: with either alone there was still no card (Chromium 159, RTX 5090, 2026-12-25).
+ */
+function vulkanHint(agent: string): string {
+    if (!agent.includes('Linux') || agent.includes('Android')) return '';
+    return ' On Linux, open chrome://flags, set "Vulkan" and "Default ANGLE Vulkan" to Enabled, then relaunch the browser.';
+}
+
 /** This browser or card cannot run mote: the page says why, and what mote needs. `roomy`: a smaller store might do. */
 export class NoGpu extends Error {
     readonly roomy: boolean;
@@ -72,7 +81,7 @@ async function acquire(onError: (message: string) => void, retry: boolean): Prom
     // No wish for the fast card here: Chrome on Windows ignores it and says so in the console.
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter && retry) return acquire(onError,false);
-    if (!adapter) throw new NoGpu('The browser did not offer a graphics card. Check that hardware acceleration is on in its settings.');
+    if (!adapter) throw new NoGpu(`The browser did not offer a graphics card. Check that hardware acceleration is on in its settings.${vulkanHint(navigator.userAgent)}`);
 
     // Read before the checks below, so a browser without `info` must still reach their plain message.
     const maker = (adapter.info as GPUAdapterInfo | undefined)?.vendor ?? '';

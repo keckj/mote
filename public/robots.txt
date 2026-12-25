@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mote.gs/sitemap.xml
+Sitemap: https://www.keckj.fr/mote/sitemap.xml

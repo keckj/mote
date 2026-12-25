@@ -35,7 +35,7 @@ cleanup() {
 }
 trap cleanup EXIT
 url=http://localhost:5200/
-ready() { curl --fail --silent --max-time 1 "$url" | grep -q '<title>mote.gs'; }
+ready() { curl --fail --silent --max-time 1 "$url" | grep -q '<title>mote'; }
 if ! ready; then
     node node_modules/vite/bin/vite.js &
     server=$!
@@ -44,7 +44,7 @@ if ! ready; then
         kill -0 "$server" 2>/dev/null || exit 1
         sleep .1
     done
-    ready || { echo "mote.gs did not start at $url" >&2; exit 1; }
+    ready || { echo "mote did not start at $url" >&2; exit 1; }
 fi
 
 "$chrome" "${window[@]}" --user-data-dir="$profile" --app="$url${1:-?lake&height=1440}"

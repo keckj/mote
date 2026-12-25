@@ -1,9 +1,9 @@
 {
   "name": "mote",
   "version": "0.1.0",
-  "description": "mote.gs: whole worlds drawn as Gaussian splats made straight from a density field, in WebGPU.",
-  "homepage": "https://mote.gs",
-  "repository": { "type": "git", "url": "https://github.com/3merillon/mote" },
+  "description": "mote: whole worlds drawn as Gaussian splats made straight from a density field, in WebGPU.",
+  "homepage": "https://www.keckj.fr/mote/",
+  "repository": { "type": "git", "url": "https://github.com/keckj/mote" },
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -14,6 +14,7 @@
     "dev": "vite",
     "trailer": "node scripts/trailer.mjs",
     "build": "tsc --noEmit && vite build",
+    "build:mote": "tsc --noEmit && vite build --base=/mote/",
     "check": "tsc --noEmit && node scripts/check.ts",
     "bench": "node scripts/bench.ts"
   },

@@ -192,7 +192,7 @@ export class Solar {
         }
         byId('kind').textContent = name && host
             ? host === name ? kinds[names.indexOf(name)]! : 'Moon of ' + title(host)
-            : 'mote.gs  /  orbit map';
+            : 'mote  /  orbit map';
         byId('destination').textContent = name ? title(name) : 'Solar system';
         byId('land').hidden = !name || !canLand(name);
         byId('land').textContent = name ? 'Land on ' + title(name) + '  ↵' : '';

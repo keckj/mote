@@ -855,7 +855,9 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
             if (!framing || journey || transfer) footing = null;
             const eye = footing ?? ((framing || perch || macro.active || swim) && [...camera.eye] as Vec3);
             aside(gap);
-            walker.step(camera, renderer, seconds, arriving);
+            // At a slow start the fine ground can close over an eye set down on the coarse. The start needs the
+            // rays from clear air as much as a landing does, or it stays underground.
+            walker.step(camera, renderer, seconds, arriving || landing);
             if (!transfer && !(journey instanceof Voyage)) camera.level(gap,walker.clearance,journey instanceof Descent);
             if (renderer.rock === 'saturn' && !camera.walking) ringCruise(camera,look.sun);
             if (arriving) {
@@ -897,7 +899,7 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
                 still = Math.abs(r - height) < 0.01 ? still + seconds : 0;
                 height = r;
                 stood += seconds;
-                if (stood > STAND || (still > 1 && settled() === 1)) walk(false);
+                if (stood > STAND || (still > 1 && settled() === 1 && Math.abs(walker.clearance - 1.7) < 0.1)) walk(false);
             }
             if (day.running && !journey && !transfer) { day.step(seconds); setSun(day.sun); }
             worst = Math.max(worst, renderer.drawn.worst);

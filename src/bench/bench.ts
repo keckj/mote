@@ -208,7 +208,7 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<{ r
         day.set(night ? 20.4 : 15.5);
         renderer.look.sun = day.sun;
         for (const [how, lines, shownDetail, hide] of ways) {
-            document.querySelector('h1')!.textContent = `mote.gs · ${name}, ${how}`;
+            document.querySelector('h1')!.textContent = `mote · ${name}, ${how}`;
             renderer.resize(Math.round(lines * 16 / 9), lines, 3840, 2160);
             renderer.look.shownDetail = shownDetail;
             renderer.look.mushrooms = fungi && hide ? 0 : DEFAULT_LOOK.mushrooms;

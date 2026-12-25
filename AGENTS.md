@@ -133,13 +133,14 @@ first. Read both before changing anything, and add to the log when a step ends.
   without scripts, and shows `public/og.jpg`, which a page that runs never fetches (`loading="lazy"`). The panel's title bar is its button: a click (or H) shuts it down to a circle holding only the mark,
   and the circle opens it again. Every part keeps the open width (`#panel > *`), so shutting only covers it; the mark sits
   20 px from the corner either way and never moves, which the page check holds to the pixel. The title bar links to the
-  source on GitHub and the author on X (`#links`, inert while shut). The meters run only while the panel is open
+  source on GitHub and the author of the original on X (`#links`, inert while shut). The meters run only while the panel is open
   (`renderer.watch = panel.visible`). The frame rate is plain text in the bottom right corner, with its own switch (V).
 - **Visitors fly.** `home()` sets the eye down by walking and takes off once the screen has settled and the ground has held
   the eye still for a second, or after `STAND` seconds (`landing` in `main.ts`), so the start view stays 1.7 m above the
   ground, as on the social card. Taken off at the first touch, it hung 9.5 m up once the coarse ground below grew fine; with
   the screen settled alone, 3 m: the ground underfoot is out of view and counts for nothing in `settled`.
-- **The name is mote.gs**, everywhere a person reads it: page title, social cards, README, about card. The mark (orbit, tilted
+- **The name is mote**, at keckj.fr/mote: page title, social cards, about card. mote.gs is the original by 3merillon, and the
+  about card and the title bar say so. `npm run build:mote` builds for that folder. The mark (orbit, tilted
   arc, core, upper-right dot) is drawn once as an SVG symbol in `index.html`; `assets/logo/` and `public/` hold its pictures.
   `public/og.jpg` is a real render of the start view. The site builds with `npm run build` into `dist/` (`vercel.json`).
 

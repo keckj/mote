@@ -38,7 +38,7 @@ async function checkPage(url: string): Promise<Outcome> {
             expect(open(true), 'the panel did not come with its button');
             expect(!seen('about') && !seen('trouble'), 'the page shows trouble: ' + at('why').textContent + at('trouble').textContent);
             const links = [...at('links').querySelectorAll('a')].filter((a) => a.getClientRects().length > 0).map((a) => a.href);
-            expect(links.includes('https://github.com/3merillon/mote') && links.includes('https://x.com/3merillon'),
+            expect(links.includes('https://github.com/keckj/mote') && links.includes('https://x.com/3merillon'),
                 'the panel does not show the links to the source and the author: ' + links.join(', '));
             expect(seen('rate') && /^[0-9]+ fps$/.test(at('rate').textContent), 'no frame rate in the corner: ' + at('rate').textContent);
             const before = place();

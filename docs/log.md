@@ -3,6 +3,28 @@
 What was measured and decided, newest first. The card is an RTX 3080, the browser Chrome 159, the picture 2560 x 1440,
 unless a line says otherwise.
 
+## 2026-12-25 · The page is called mote, for keckj.fr/mote
+
+* The title, the social card and the links name this version and its source.
+  The title bar and the about card credit 3merillon's mote. The licences go
+  out with the page as `LICENSE.txt`.
+* `npm run build:mote` builds for a site that keeps the game under `/mote/`.
+  Served from that folder, the home view, the whale, the starlings and the
+  map started with every file found and a silent console.
+
+* **A start underground.** Some starts left the eye 14 to 20 m inside the
+  hill, or in the air. The eye was set down on coarse ground, the fine
+  ground closed over it, and rays that start in rock know nothing. The start
+  now asks from clear air, as a landing does, and takes off only from
+  1.7 m. Of 6 starts of the built page before, 4 went wrong and one failed
+  in the browser; of 14 after, on the local server, all stood at 1.70 m.
+* **No card in Chromium on Linux.** Chromium 159 with an RTX 5090 offered
+  none until both "Vulkan" and "Default ANGLE Vulkan" were on in
+  `chrome://flags`. The page now says so on Linux.
+* **Found and not mended.** The page check stops at the solar prominences
+  at eye height, with this change and without it. Chrome still prints "A
+  valid external Instance reference no longer exists." at some starts.
+
 ## 2026-12-25 · The README opens with a tour
 
 * The pictures of the first engine are off the README. In their place are
